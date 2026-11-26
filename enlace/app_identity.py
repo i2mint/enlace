@@ -40,11 +40,35 @@ CHECKLIST: dict[str, str] = {
 _HEAD_BYTES = 256 * 1024
 
 
-def _page_head(app) -> Optional[_HeadParser]:
+def _page_text(app) -> Optional[str]:
+    """The HTML whose head is judged: the app's ``index.html``, or, for a page
+    shipped by a package (``page_from_package``), the shell that package builds."""
+    package_page = getattr(app, "page_from_package", None)
+    if package_page is not None:
+        from enlace.package_page import resolve_package_page
+
+        try:
+            shell = resolve_package_page(
+                package_page,
+                api=app.route_prefix,
+                base=f"/{app.name}",
+                title=app.display_name,
+            ).shell
+        except Exception:  # an unusable package page is a gap, not a crash
+            return None
+        return shell[:_HEAD_BYTES]
+    if not app.frontend_dir:
+        return None
     try:
         with (Path(app.frontend_dir) / "index.html").open("rb") as f:
-            text = f.read(_HEAD_BYTES).decode("utf-8", errors="replace")
+            return f.read(_HEAD_BYTES).decode("utf-8", errors="replace")
     except OSError:
+        return None
+
+
+def _page_head(app) -> Optional[_HeadParser]:
+    text = _page_text(app)
+    if text is None:
         return None
     parser = _HeadParser()
     try:
