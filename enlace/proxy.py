@@ -22,8 +22,9 @@ boundary.
 """
 
 import re
-from typing import Callable, Iterable, Optional
-from urllib.parse import quote, unquote
+from pathlib import Path
+from typing import Callable, Iterable, Mapping, Optional, Union
+from urllib.parse import quote, unquote, urlsplit
 
 #: Cookies the platform itself sets on its own origin -- enlace_auth's defaults
 #: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the
@@ -220,6 +221,89 @@ def _upstream_path(scope, strip_prefix: str = "") -> str:
     return quote(remainder, safe=_PATH_SAFE, errors="replace")
 
 
+#: A header value for :func:`make_proxy_app`'s *add_request_headers*: a literal
+#: string, or a ``Path`` whose (stripped) text is read on every request.
+HeaderValue = Union[str, Path]
+
+#: Methods that do not change state; never refused by *refuse_cross_site_writes*.
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _read_header_value(value: HeaderValue) -> Optional[str]:
+    """The header value to add, or ``None`` if it is not usable right now.
+
+    A ``Path`` is read at call time (so a rotated token needs no restart). A
+    missing, unreadable or empty file, or a value that would split the header
+    (CR, LF, NUL), is unusable.
+    """
+    if isinstance(value, Path):
+        try:
+            value = value.expanduser().read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            return None
+    if not value or any(c in value for c in "\r\n\0"):
+        return None
+    return value
+
+
+def _path_allowed(path: str, routes: tuple[tuple[str, ...], ...]) -> bool:
+    """Whether the forwarded *path* lies under one of *routes* (segment prefixes).
+
+    Matched on the path as the upstream will receive it. Every segment is
+    percent-decoded once; a segment that decodes to ``.``, ``..`` or to
+    something holding ``/``, ``\\`` or NUL is refused, since the upstream (or
+    httpx) could read it as a different path than the one matched here.
+
+    >>> routes = (("health",), ("api", "turn"))
+    >>> [_path_allowed(p, routes) for p in
+    ...  ("/health", "/health/x", "/healthz", "/api/turn", "/api/x", "/%68ealth",
+    ...   "/health/../admin", "/a%2Fb", "/")]
+    [True, True, False, True, False, True, False, False, False]
+    """
+    segments = []
+    for raw in path.split("/")[1:]:
+        seg = unquote(raw, errors="replace")
+        if seg in (".", "..") or any(c in seg for c in "/\\\0"):
+            return False
+        segments.append(seg)
+    return any(tuple(segments[: len(r)]) == r for r in routes)
+
+
+def _cross_site_write(scope, headers: Mapping[str, str]) -> bool:
+    """Whether a state-changing request is one a browser says came from elsewhere.
+
+    ``Sec-Fetch-Site`` decides when present: only ``same-origin`` and ``none``
+    (user-initiated) pass; ``same-site`` is another origin and is refused, as is
+    any value not known. Without it, an ``Origin`` header must name the
+    request's own ``Host``; ``Origin: null`` is refused. With neither, the
+    caller is not a browser and passes.
+
+    >>> h = lambda **kw: {k.replace("_", "-"): v for k, v in kw.items()}
+    >>> post = {"method": "POST"}
+    >>> _cross_site_write(post, h(sec_fetch_site="cross-site"))
+    True
+    >>> _cross_site_write(post, h(origin="https://a.example", host="a.example"))
+    False
+    >>> _cross_site_write(post, h(origin="https://evil.example", host="a.example"))
+    True
+    >>> _cross_site_write({"method": "GET"}, h(sec_fetch_site="cross-site"))
+    False
+    """
+    if scope["method"].upper() in _SAFE_METHODS:
+        return False
+    site = headers.get("sec-fetch-site")
+    if site is not None:
+        return site.strip().lower() not in ("same-origin", "none")
+    origin = headers.get("origin")
+    if origin is None:
+        return False
+    try:
+        netloc = urlsplit(origin.strip()).netloc.lower()
+    except ValueError:
+        return True
+    return not netloc or netloc != headers.get("host", "").strip().lower()
+
+
 # Default per-request timeout (seconds) for proxied requests. Bounds a hung
 # upstream so a stuck app can't tie up the gateway indefinitely.
 _DEFAULT_TIMEOUT_S = 60.0
@@ -252,6 +336,9 @@ def make_proxy_app(
     set_cookie_filter: Optional[CookieFilter] = None,
     drop_request_headers: Iterable[str] = (),
     drop_response_headers: Iterable[str] = (),
+    add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
+    routes: Optional[Iterable[str]] = None,
+    refuse_cross_site_writes: bool = False,
 ):
     """Create an ASGI app that proxies requests to *upstream*.
 
@@ -271,6 +358,21 @@ def make_proxy_app(
             (case-insensitive) never forwarded upstream / never passed back
             to the client. :func:`platform_proxy_filters` gives all four
             filters as every enlace strategy applies them.
+        add_request_headers: ``{name: value}`` headers the proxy adds, for an
+            upstream that wants a token the browser must never hold. A ``str``
+            is sent as is; a ``Path`` is read on every request (so a rotated
+            token needs no restart). Added *after* the incoming headers are
+            filtered, replacing any header of that name the client sent. If a
+            file is missing, unreadable or empty the request is answered
+            ``503`` and is **not** forwarded without the header.
+        routes: path prefixes (``"health"``, ``"api/turn"``; whole segments,
+            relative to *strip_prefix*) that are forwarded; any other path
+            gets ``404`` at the proxy. ``None`` (default) forwards all. Dot
+            segments and encoded slashes are refused, not normalised.
+        refuse_cross_site_writes: answer ``403`` to a ``POST``/``PUT``/``PATCH``
+            /``DELETE`` that the browser marks as coming from another site
+            (``Sec-Fetch-Site``, else ``Origin`` against ``Host``).
+            Requests with neither header (non-browser callers) pass.
 
     Returns:
         An ASGI callable.
@@ -282,6 +384,9 @@ def make_proxy_app(
         set_cookie_filter=set_cookie_filter,
         drop_request_headers=drop_request_headers,
         drop_response_headers=drop_response_headers,
+        add_request_headers=add_request_headers,
+        routes=routes,
+        refuse_cross_site_writes=refuse_cross_site_writes,
     )
 
 
@@ -298,14 +403,31 @@ class _HttpxProxy:
         set_cookie_filter: Optional[CookieFilter] = None,
         drop_request_headers: Iterable[str] = (),
         drop_response_headers: Iterable[str] = (),
+        add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
+        routes: Optional[Iterable[str]] = None,
+        refuse_cross_site_writes: bool = False,
     ):
+        if isinstance(routes, str):
+            raise TypeError("routes must be an iterable of prefixes, not one string")
+        self._routes = (
+            None
+            if routes is None
+            else tuple(tuple(r.strip("/").split("/")) for r in routes if r.strip("/"))
+        )
+        self._add_request = {
+            k.lower(): v for k, v in (add_request_headers or {}).items()
+        }
+        self._refuse_cross_site = refuse_cross_site_writes
+        self._drop_request_extra = set(self._add_request)
         self.cookie_filter = cookie_filter
         self.set_cookie_filter = (
             cookie_filter if set_cookie_filter is None else set_cookie_filter
         )
-        self._drop_request = {"host", "transfer-encoding", "connection"} | {
-            h.lower() for h in drop_request_headers
-        }
+        self._drop_request = (
+            {"host", "transfer-encoding", "connection"}
+            | {h.lower() for h in drop_request_headers}
+            | self._drop_request_extra  # the client never supplies an added header
+        )
         self._drop_response = {"transfer-encoding", "connection", "keep-alive"} | {
             h.lower() for h in drop_response_headers
         }
@@ -343,6 +465,24 @@ class _HttpxProxy:
         # The upstream path, as the client encoded it (see _upstream_path).
         path = _upstream_path(scope, self.strip_prefix)
 
+        if self._routes is not None and not _path_allowed(path, self._routes):
+            await _send_error(send, 404, b"Not Found")
+            return
+        if self._refuse_cross_site and _cross_site_write(
+            scope, _first_values(scope.get("headers", []))
+        ):
+            await _send_error(send, 403, b"Forbidden: cross-site write refused")
+            return
+        added = {}
+        for name, source in self._add_request.items():
+            value = _read_header_value(source)
+            if value is None:
+                await _send_error(
+                    send, 503, b"Service Unavailable: upstream is not set up"
+                )
+                return
+            added[name] = value
+
         query = scope.get("query_string", b"")
         # httpx.Request(url=...) does not apply AsyncClient.base_url (only the
         # convenience methods like client.get/post do). Construct the absolute
@@ -376,6 +516,8 @@ class _HttpxProxy:
                 sep = "; " if name == "cookie" else ", "
                 decoded = f"{headers[name]}{sep}{decoded}"
             headers[name] = decoded
+
+        headers.update(added)  # after filtering: the client cannot pre-empt it
 
         import httpx
 
@@ -457,6 +599,14 @@ async def _refuse_websocket(scope, receive, send) -> None:
     """
     await receive()  # websocket.connect
     await send({"type": "websocket.close", "code": _WS_REFUSED_CLOSE_CODE})
+
+
+def _first_values(raw_headers) -> dict[str, str]:
+    """Lower-cased header name -> its first value (for single-valued checks)."""
+    out: dict[str, str] = {}
+    for k, v in raw_headers:
+        out.setdefault(k.decode("latin-1").lower(), v.decode("latin-1"))
+    return out
 
 
 async def _send_error(send, status: int, body: bytes) -> None:
