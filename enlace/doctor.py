@@ -194,6 +194,24 @@ def _check_frontend_dirs(config: PlatformConfig) -> list[Check]:
     return out
 
 
+def _check_data_mounts(config: PlatformConfig) -> list[Check]:
+    """A data mount whose directory is missing answers 404; say so."""
+    from enlace.data_mounts import resolve_data_mounts
+
+    out: list[Check] = []
+    for app in config.apps:
+        for sub, directory in resolve_data_mounts(app).items():
+            if not directory.is_dir():
+                out.append(
+                    Check(
+                        f"data_mount:{app.name}/{sub}",
+                        WARN,
+                        f"{directory} is not a directory; /{sub}/ will answer 404",
+                    )
+                )
+    return out
+
+
 def _check_app_identity(config: PlatformConfig) -> list[Check]:
     """One ``identity:<app>`` check per app, WARN when it misses the checklist.
 
@@ -470,6 +488,7 @@ def run_doctor(
 
     report.checks.extend(_check_app_imports(config))
     report.checks.extend(_check_frontend_dirs(config))
+    report.checks.extend(_check_data_mounts(config))
     report.checks.extend(_check_unknown_tables(config))
     report.checks.extend(_check_app_identity(config))
     for fn in extra_static_checks:

@@ -271,6 +271,16 @@ def build_backend(
     if config.index_page and not landing_app_name:
         _add_index_route(parent, config)
 
+    # Data directories (app.toml [data_mounts]) under each app's route. Mounted
+    # before the apps and their SPA fallbacks, so a missing file is a 404.
+    from enlace.data_mounts import DataFiles, data_mount_prefix, resolve_data_mounts
+
+    for app_config in config.apps:
+        for sub_path, directory in resolve_data_mounts(app_config).items():
+            parent.mount(
+                f"{data_mount_prefix(app_config)}/{sub_path}", DataFiles(directory)
+            )
+
     app_mounts = {
         app_id: (prefix, _AppIdInjector(sub_app, app_id))
         for prefix, app_id, sub_app in sub_apps
