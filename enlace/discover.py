@@ -432,6 +432,7 @@ _CORE_TOML_FIELD_MAP = {
     "fail_hard": "fail_hard",
     # Per-app response headers (see enlace.response_headers); validated by AppConfig.
     "response_headers": "response_headers",
+    "data_mounts": "data_mounts",
     "cross_origin_isolated": "cross_origin_isolated",
 }
 
@@ -456,7 +457,7 @@ def _resolved_field_map() -> tuple[dict[str, str], set[str]]:
 
 # app.toml tables whose keys are the app's own data (env var names, paths,
 # header names), never enlace keys: a near-miss check must not look inside.
-_FREE_FORM_TABLES = frozenset({"env", "rate_limit", "response_headers"})
+_FREE_FORM_TABLES = frozenset({"env", "rate_limit", "response_headers", "data_mounts"})
 
 
 def _refuse_misplaced_security_keys(toml_data: dict, *, name: str = "csrf") -> None:

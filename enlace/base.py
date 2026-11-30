@@ -268,6 +268,9 @@ class AppConfig(BaseModel):
     # (app.toml's [response_headers] table, "sub-path" = {header = value}, "/"
     # for the whole app). Off unless declared. See enlace.response_headers.
     response_headers: dict[str, dict[str, str]] = Field(default_factory=dict)
+    # Read-only data directories served under the app's route (app.toml's
+    # [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.
+    data_mounts: dict[str, str] = Field(default_factory=dict)
     # Serve the app (true) or some of its sub-paths (a list, e.g. ["lab"])
     # cross-origin isolated: COOP + COEP + CORP, so its pages get
     # SharedArrayBuffer. Off by default: it stops third-party embeds loading.
@@ -371,6 +374,13 @@ class AppConfig(BaseModel):
         from enlace.ratelimit import validate_rate_limits
 
         return validate_rate_limits(v)
+
+    @field_validator("data_mounts", mode="before")
+    @classmethod
+    def _validate_data_mounts(cls, v):
+        from enlace.data_mounts import validate_data_mounts
+
+        return validate_data_mounts(v)
 
     @field_validator("response_headers", mode="before")
     @classmethod

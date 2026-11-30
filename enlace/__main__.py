@@ -167,6 +167,11 @@ def show_config(
 
             if app.frontend_dir:
                 print(f"    frontend: {app.frontend_dir}")
+            if app.data_mounts:
+                from enlace.data_mounts import resolve_data_mounts
+
+                for sub, directory in resolve_data_mounts(app).items():
+                    print(f"    data:     /{sub}/ -> {directory}")
 
             if app.build and app.build.build:
                 print(f"    build:    {' '.join(app.build.build)}")

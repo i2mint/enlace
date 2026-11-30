@@ -437,6 +437,18 @@ Both are off by default, because isolation has a price on every isolated page: a
 
 A request belongs to the app with the longest mount covering it and only that app's keys apply, so one app's declaration never reaches another's paths. Matching is by whole path segments (`"lab"` never covers `/labels/`), and a declared header replaces one of the same name set by the app. Headers that would corrupt the response or reach beyond the app (`Set-Cookie`, `Content-Type`, `Content-Length` and the other framing headers, `Location`, `Clear-Site-Data`, `Strict-Transport-Security`, `Service-Worker-Allowed`) are refused at discovery, as are non-ASCII values. Static files ending in `.onnx` are served as `application/octet-stream`, which enlace never gzips. The middleware is `enlace.response_headers.ResponseHeadersMiddleware`.
 
+### Data mounts
+
+Large read-only files that are data, not build output (model weights, a sample bank) stay outside the app directory and are declared in `app.toml`:
+
+```toml
+[data_mounts]
+models = "~/.local/share/myapp/models"                       # served at /{name}/models/
+samples = "${MYAPP_SAMPLES_DIR:-~/.local/share/samples/www}"
+```
+
+Values expand `~` and `${VAR:-default}`. The mount sits under the app's route, so the app's access rules guard it. It is read-only, lists no directory, follows no symlink out of its root, supports `Range`, sends `Cache-Control: private, max-age=86400`, and answers `404` (never the SPA `index.html`) for a missing file or directory; `enlace doctor` warns about a missing directory and `enlace show-config` lists the mounts.
+
 ### Deploy manifest (`/_meta`)
 
 enlace answers "what is actually deployed?" via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.
