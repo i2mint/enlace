@@ -241,8 +241,8 @@ def _read_header_value(value: HeaderValue) -> Optional[str]:
             value = value.expanduser().read_text(encoding="utf-8").strip()
         except (OSError, UnicodeDecodeError):
             return None
-    if not value or any(c in value for c in "\r\n\0"):
-        return None
+    if not value or not value.isascii() or not value.isprintable():
+        return None  # empty, or would split/corrupt the header (CR, LF, NUL...)
     return value
 
 
@@ -263,7 +263,9 @@ def _path_allowed(path: str, routes: tuple[tuple[str, ...], ...]) -> bool:
     segments = []
     for raw in path.split("/")[1:]:
         seg = unquote(raw, errors="replace")
-        if seg in (".", "..") or any(c in seg for c in "/\\\0"):
+        # ";" (path parameters a Java upstream drops) and a "%" left after one
+        # decode (double encoding) could name another path upstream.
+        if seg in (".", "..") or any(c in seg for c in "/\\\0;%"):
             return False
         segments.append(seg)
     return any(tuple(segments[: len(r)]) == r for r in routes)
@@ -275,7 +277,10 @@ def _cross_site_write(scope, headers: Mapping[str, str]) -> bool:
     ``Sec-Fetch-Site`` decides when present: only ``same-origin`` and ``none``
     (user-initiated) pass; ``same-site`` is another origin and is refused, as is
     any value not known. Without it, an ``Origin`` header must name the
-    request's own ``Host``; ``Origin: null`` is refused. With neither, the
+    request's own ``Host`` (scheme is not compared, and ``Host`` is the
+    client's word, so this does not stop DNS rebinding; pair it with a
+    trusted-hosts check where the gateway is reachable on localhost); ``Origin:
+    null`` is refused. With neither, the
     caller is not a browser and passes.
 
     >>> h = lambda **kw: {k.replace("_", "-"): v for k, v in kw.items()}
@@ -503,8 +508,11 @@ class _HttpxProxy:
         headers = {}
         for key, value in scope.get("headers", []):
             name = key.decode("latin-1").lower()
-            if name in self._drop_request:
-                continue
+            if (
+                name in self._drop_request
+                or name.replace("_", "-") in self._add_request
+            ):
+                continue  # (an underscore twin maps to the same CGI/WSGI key)
             decoded = value.decode("latin-1")
             if name == "cookie" and self.cookie_filter is not None:
                 decoded = _filter_cookie_header(decoded, self.cookie_filter)

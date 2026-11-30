@@ -110,3 +110,26 @@ def test_cross_site_reads_pass_and_default_is_off():
     assert c.get("/x", headers={"sec-fetch-site": "cross-site"}).status_code == 200
     c, _ = _client()
     assert c.post("/x", headers={"sec-fetch-site": "cross-site"}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "p", ["/health/..;/admin", "/health/%2e%2e;/admin", "/health/%252e%252e/x"]
+)
+def test_routes_refuse_semicolon_and_double_encoding(p):
+    c, _ = _client(routes=("health",))
+    assert c.get(p).status_code == 404
+
+
+def test_underscore_twin_of_added_header_is_dropped():
+    c, seen = _client(add_request_headers={"x-api-key": "REAL"})
+    c.get("/", headers={"x_api_key": "forged"})
+    assert (
+        "x_api_key" not in seen[-1].headers and seen[-1].headers["x-api-key"] == "REAL"
+    )
+
+
+def test_non_ascii_token_is_503(tmp_path):
+    f = tmp_path / "t"
+    f.write_text("RéAL", encoding="utf-8")
+    c, seen = _client(add_request_headers={"x-t": f})
+    assert c.get("/").status_code == 503 and not seen
