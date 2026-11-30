@@ -210,6 +210,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.base.html">enlace.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -540,6 +541,16 @@
 
     <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">index_page</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">landing_app_name</span><span class="p">:</span>
         <span class="n">_add_index_route</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+
+    <span class="c1"># Data directories (app.toml [data_mounts]) under each app's route. Mounted</span>
+    <span class="c1"># before the apps and their SPA fallbacks, so a missing file is a 404.</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.data_mounts</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataFiles</span><span class="p">,</span> <span class="n">data_mount_prefix</span><span class="p">,</span> <span class="n">resolve_data_mounts</span>
+
+    <span class="k">for</span> <span class="n">app_config</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">apps</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">sub_path</span><span class="p">,</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">resolve_data_mounts</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">parent</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">data_mount_prefix</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">sub_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">DataFiles</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
+            <span class="p">)</span>
 
     <span class="n">app_mounts</span> <span class="o">=</span> <span class="p">{</span>
         <span class="n">app_id</span><span class="p">:</span> <span class="p">(</span><span class="n">prefix</span><span class="p">,</span> <span class="n">_AppIdInjector</span><span class="p">(</span><span class="n">sub_app</span><span class="p">,</span> <span class="n">app_id</span><span class="p">))</span>
@@ -1596,7 +1607,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=559c6d19"></script>
+</div><script src="../../_static/documentation_options.js?v=fcdc197f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

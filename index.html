@@ -213,6 +213,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.base.html">enlace.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.compose.html">enlace.compose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -741,6 +742,16 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 <p>Both are off by default, because isolation has a price on every isolated page: a cross-origin resource loads only if it opts in (CORS, or <code class="docutils literal notranslate"><span class="pre">Cross-Origin-Resource-Policy:</span> <span class="pre">cross-origin</span></code>), so third-party iframes (YouTube, maps, payment widgets), analytics and ad scripts, and images or fonts from a CDN that sends no CORP stop loading; pop-ups that report back through <code class="docutils literal notranslate"><span class="pre">window.opener</span></code> (OAuth or payment sign-in on another origin) lose their link to the page; and other sites can no longer embed the isolated files. Keep it on the one route that needs it, and mind three consequences. A dedicated worker started by an isolated page does not start at all unless its own script response carries COEP, so put worker scripts (and the scripts that spawn threads, such as onnxruntime-web’s <code class="docutils literal notranslate"><span class="pre">.mjs</span></code>) under the isolated sub-path; same-origin page scripts, wasm and data elsewhere need nothing. Isolation is fixed when a document loads, so link to the isolated page with a full navigation, not a client-side route change. And an unknown path under the isolated sub-path falls back to the app’s root <code class="docutils literal notranslate"><span class="pre">index.html</span></code>, served isolated, so give the isolated page its own <code class="docutils literal notranslate"><span class="pre">index.html</span></code>.</p>
 <p>A request belongs to the app with the longest mount covering it and only that app’s keys apply, so one app’s declaration never reaches another’s paths. Matching is by whole path segments (<code class="docutils literal notranslate"><span class="pre">&quot;lab&quot;</span></code> never covers <code class="docutils literal notranslate"><span class="pre">/labels/</span></code>), and a declared header replaces one of the same name set by the app. Headers that would corrupt the response or reach beyond the app (<code class="docutils literal notranslate"><span class="pre">Set-Cookie</span></code>, <code class="docutils literal notranslate"><span class="pre">Content-Type</span></code>, <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> and the other framing headers, <code class="docutils literal notranslate"><span class="pre">Location</span></code>, <code class="docutils literal notranslate"><span class="pre">Clear-Site-Data</span></code>, <code class="docutils literal notranslate"><span class="pre">Strict-Transport-Security</span></code>, <code class="docutils literal notranslate"><span class="pre">Service-Worker-Allowed</span></code>) are refused at discovery, as are non-ASCII values. Static files ending in <code class="docutils literal notranslate"><span class="pre">.onnx</span></code> are served as <code class="docutils literal notranslate"><span class="pre">application/octet-stream</span></code>, which enlace never gzips. The middleware is <code class="docutils literal notranslate"><span class="pre">enlace.response_headers.ResponseHeadersMiddleware</span></code>.</p>
 </section>
+<section id="data-mounts">
+<h3>Data mounts<a class="headerlink" href="#data-mounts" title="Link to this heading">¶</a></h3>
+<p>Large read-only files that are data, not build output (model weights, a sample bank) stay outside the app directory and are declared in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[data_mounts]</span>
+<span class="n">models</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"~/.local/share/myapp/models"</span><span class="w">                       </span><span class="c1"># served at /{name}/models/</span>
+<span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"${MYAPP_SAMPLES_DIR:-~/.local/share/samples/www}"</span>
+</pre></div>
+</div>
+<p>Values expand <code class="docutils literal notranslate"><span class="pre">~</span></code> and <code class="docutils literal notranslate"><span class="pre">${VAR:-default}</span></code>. The mount sits under the app’s route, so the app’s access rules guard it. It is read-only, lists no directory, follows no symlink out of its root, supports <code class="docutils literal notranslate"><span class="pre">Range</span></code>, sends <code class="docutils literal notranslate"><span class="pre">Cache-Control:</span> <span class="pre">private,</span> <span class="pre">max-age=86400</span></code>, and answers <code class="docutils literal notranslate"><span class="pre">404</span></code> (never the SPA <code class="docutils literal notranslate"><span class="pre">index.html</span></code>) for a missing file or directory; <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">doctor</span></code> warns about a missing directory and <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">show-config</span></code> lists the mounts.</p>
+</section>
 <section id="deploy-manifest-meta">
 <span id="deploy-manifest-_meta"></span><h3>Deploy manifest (<code class="docutils literal notranslate"><span class="pre">/_meta</span></code>)<a class="headerlink" href="#deploy-manifest-meta" title="Link to this heading">¶</a></h3>
 <p>enlace answers “what is actually deployed?” via an always-on, cheap manifest layer. Every mounted app gets a <code class="docutils literal notranslate"><span class="pre">/_meta</span></code> endpoint (plus a platform-level <code class="docutils literal notranslate"><span class="pre">/_meta</span></code>), and every response carries <code class="docutils literal notranslate"><span class="pre">X-Deploy-*</span></code> headers. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into <code class="docutils literal notranslate"><span class="pre">{manifest_dir}/{app}.json</span></code>; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.</p>
@@ -767,7 +778,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 22:48 UTC from <a href="https://github.com/i2mint/enlace/commit/4948f9a6ae3d28f56d51dc34d23529043b6e9d14">4948f9a</a> (main) · enlace 0.1.70 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-11-30 23:05 UTC from <a href="https://github.com/i2mint/enlace/commit/b65ff581cb103324e578d77ae2f402119141d14b">b65ff58</a> (main) · enlace 0.1.71 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -834,6 +845,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 <li><a class="reference internal" href="#privacy-first-analytics">Privacy-first analytics</a></li>
 <li><a class="reference internal" href="#per-client-rate-limits">Per-client rate limits</a></li>
 <li><a class="reference internal" href="#response-headers-and-cross-origin-isolation">Response headers and cross-origin isolation</a></li>
+<li><a class="reference internal" href="#data-mounts">Data mounts</a></li>
 <li><a class="reference internal" href="#deploy-manifest-meta">Deploy manifest (<code class="docutils literal notranslate"><span class="pre">/_meta</span></code>)</a></li>
 </ul>
 </li>
@@ -849,7 +861,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=559c6d19"></script>
+</div><script src="_static/documentation_options.js?v=fcdc197f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

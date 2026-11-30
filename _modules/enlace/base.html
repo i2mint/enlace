@@ -210,6 +210,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.base.html">enlace.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -553,6 +554,9 @@
     <span class="c1"># (app.toml's [response_headers] table, "sub-path" = {header = value}, "/"</span>
     <span class="c1"># for the whole app). Off unless declared. See enlace.response_headers.</span>
     <span class="n">response_headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="c1"># Read-only data directories served under the app's route (app.toml's</span>
+    <span class="c1"># [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.</span>
+    <span class="n">data_mounts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="c1"># Serve the app (true) or some of its sub-paths (a list, e.g. ["lab"])</span>
     <span class="c1"># cross-origin isolated: COOP + COEP + CORP, so its pages get</span>
     <span class="c1"># SharedArrayBuffer. Off by default: it stops third-party embeds loading.</span>
@@ -656,6 +660,13 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.ratelimit</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_rate_limits</span>
 
         <span class="k">return</span> <span class="n">validate_rate_limits</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"data_mounts"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_data_mounts</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">v</span><span class="p">):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.data_mounts</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_data_mounts</span>
+
+        <span class="k">return</span> <span class="n">validate_data_mounts</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
 
     <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"response_headers"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
     <span class="nd">@classmethod</span>
@@ -1070,7 +1081,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=559c6d19"></script>
+</div><script src="../../_static/documentation_options.js?v=fcdc197f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

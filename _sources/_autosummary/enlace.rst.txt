@@ -65,6 +65,7 @@
    base
    build
    compose
+   data_mounts
    degraded
    diagnose
    discover

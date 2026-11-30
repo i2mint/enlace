@@ -1,0 +1,27 @@
+enlace.data\_mounts
+===================
+
+.. automodule:: enlace.data_mounts
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_DATA_CACHE_CONTROL
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      data_mount_prefix
+      expand_directory
+      resolve_data_mounts
+      validate_data_mounts
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      DataFiles
+   
