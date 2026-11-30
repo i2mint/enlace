@@ -304,6 +304,9 @@ boundary.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS" title="enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLATFORM_UNSAFE_RESPONSE_HEADERS</span></code></a></p></td>
 <td><p>Response headers a proxied upstream may not send on the platform origin: <code class="docutils literal notranslate"><span class="pre">Clear-Site-Data</span></code> could wipe the platform's cookies/storage, and <code class="docutils literal notranslate"><span class="pre">Service-Worker-Allowed</span></code> could let a script under the app's prefix register a service worker controlling the whole origin.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.proxy.HeaderValue" title="enlace.proxy.HeaderValue"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HeaderValue</span></code></a></p></td>
+<td><p>a literal string, or a <code class="docutils literal notranslate"><span class="pre">Path</span></code> whose (stripped) text is read on every request.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -326,6 +329,19 @@ boundary.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.proxy.HeaderValue">
+<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">HeaderValue</span></span><a class="headerlink" href="#enlace.proxy.HeaderValue" title="Link to this definition">¶</a></dt>
+<dd><p>a literal
+string, or a <code class="docutils literal notranslate"><span class="pre">Path</span></code> whose (stripped) text is read on every request.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A header value for <a class="reference internal" href="#enlace.proxy.make_proxy_app" title="enlace.proxy.make_proxy_app"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_proxy_app()</span></code></a>’s <em>add_request_headers</em></p>
+</dd>
+</dl>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="enlace.proxy.PLATFORM_COOKIE_NAMES">
 <span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">PLATFORM_COOKIE_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('enlace_session',</span> <span class="pre">'enlace_csrf',</span> <span class="pre">'enlace_oauth_state')</span></span><a class="headerlink" href="#enlace.proxy.PLATFORM_COOKIE_NAMES" title="Link to this definition">¶</a></dt>
@@ -355,7 +371,7 @@ register a service worker controlling the whole origin.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="enlace.proxy.make_proxy_app">
-<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">make_proxy_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">upstream</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strip_prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cookie_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_cookie_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_request_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_response_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/proxy.html#make_proxy_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.proxy.make_proxy_app" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">make_proxy_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">upstream</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strip_prefix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cookie_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_cookie_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_request_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_response_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add_request_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">routes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refuse_cross_site_writes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/proxy.html#make_proxy_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.proxy.make_proxy_app" title="Link to this definition">¶</a></dt>
 <dd><p>Create an ASGI app that proxies requests to <em>upstream</em>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -375,6 +391,21 @@ platform session is still not allowed to set it). Defaults to
 (case-insensitive) never forwarded upstream / never passed back
 to the client. <a class="reference internal" href="#enlace.proxy.platform_proxy_filters" title="enlace.proxy.platform_proxy_filters"><code class="xref py py-func docutils literal notranslate"><span class="pre">platform_proxy_filters()</span></code></a> gives all four
 filters as every enlace strategy applies them.</p></li>
+<li><p><strong>add_request_headers</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a>]]]</span>) – <code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">value}</span></code> headers the proxy adds, for an
+upstream that wants a token the browser must never hold. A <code class="docutils literal notranslate"><span class="pre">str</span></code>
+is sent as is; a <code class="docutils literal notranslate"><span class="pre">Path</span></code> is read on every request (so a rotated
+token needs no restart). Added <em>after</em> the incoming headers are
+filtered, replacing any header of that name the client sent. If a
+file is missing, unreadable or empty the request is answered
+<code class="docutils literal notranslate"><span class="pre">503</span></code> and is <strong>not</strong> forwarded without the header.</p></li>
+<li><p><strong>routes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span>) – path prefixes (<code class="docutils literal notranslate"><span class="pre">&quot;health&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;api/turn&quot;</span></code>; whole segments,
+relative to <em>strip_prefix</em>) that are forwarded; any other path
+gets <code class="docutils literal notranslate"><span class="pre">404</span></code> at the proxy. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) forwards all. Dot
+segments and encoded slashes are refused, not normalised.</p></li>
+<li><p><strong>refuse_cross_site_writes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – answer <code class="docutils literal notranslate"><span class="pre">403</span></code> to a <code class="docutils literal notranslate"><span class="pre">POST</span></code>/<code class="docutils literal notranslate"><span class="pre">PUT</span></code>/<code class="docutils literal notranslate"><span class="pre">PATCH</span></code>
+/<code class="docutils literal notranslate"><span class="pre">DELETE</span></code> that the browser marks as coming from another site
+(<code class="docutils literal notranslate"><span class="pre">Sec-Fetch-Site</span></code>, else <code class="docutils literal notranslate"><span class="pre">Origin</span></code> against <code class="docutils literal notranslate"><span class="pre">Host</span></code>).
+Requests with neither header (non-browser callers) pass.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -503,6 +534,7 @@ whatever it is granted.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">enlace.proxy</a><ul>
+<li><a class="reference internal" href="#enlace.proxy.HeaderValue"><code class="docutils literal notranslate"><span class="pre">HeaderValue</span></code></a></li>
 <li><a class="reference internal" href="#enlace.proxy.PLATFORM_COOKIE_NAMES"><code class="docutils literal notranslate"><span class="pre">PLATFORM_COOKIE_NAMES</span></code></a></li>
 <li><a class="reference internal" href="#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS"><code class="docutils literal notranslate"><span class="pre">PLATFORM_CREDENTIAL_REQUEST_HEADERS</span></code></a></li>
 <li><a class="reference internal" href="#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS"><code class="docutils literal notranslate"><span class="pre">PLATFORM_UNSAFE_RESPONSE_HEADERS</span></code></a></li>
@@ -521,7 +553,7 @@ whatever it is granted.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=12f02d91"></script>
+</div><script src="../_static/documentation_options.js?v=559c6d19"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

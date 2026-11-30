@@ -28,6 +28,7 @@ boundary.
 |--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                              |
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin. |
+| [`HeaderValue`](#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                        |
 
 ### Functions
 
@@ -36,6 +37,16 @@ boundary.
 | [`platform_cookie_filter`](#enlace.proxy.platform_cookie_filter)(\*[, names, prefixes])       | Return a filter that keeps every cookie except the platform's own.                                                       |
 | [`platform_cookie_names`](#enlace.proxy.platform_cookie_names)([platform])                   | The platform's own cookie names, honouring a custom session cookie name.                                                 |
 | [`platform_proxy_filters`](#enlace.proxy.platform_proxy_filters)([platform, ...])             | [`make_proxy_app()`](#enlace.proxy.make_proxy_app) keyword arguments that keep platform credentials home. |
+
+### enlace.proxy.HeaderValue
+
+a literal
+string, or a `Path` whose (stripped) text is read on every request.
+
+* **Type:**
+  A header value for [`make_proxy_app()`](#enlace.proxy.make_proxy_app)’s *add_request_headers*
+
+alias of [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### enlace.proxy.PLATFORM_COOKIE_NAMES *= ('enlace_session', 'enlace_csrf', 'enlace_oauth_state')*
 
@@ -58,7 +69,7 @@ Response headers a proxied upstream may not send on the platform origin:
 `Service-Worker-Allowed` could let a script under the app’s prefix
 register a service worker controlling the whole origin.
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=None, set_cookie_filter=None, drop_request_headers=(), drop_response_headers=())
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=None, set_cookie_filter=None, drop_request_headers=(), drop_response_headers=(), add_request_headers=None, routes=None, refuse_cross_site_writes=False)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -78,6 +89,21 @@ Create an ASGI app that proxies requests to *upstream*.
     (case-insensitive) never forwarded upstream / never passed back
     to the client. [`platform_proxy_filters()`](#enlace.proxy.platform_proxy_filters) gives all four
     filters as every enlace strategy applies them.
+  * **add_request_headers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]]]) – `{name: value}` headers the proxy adds, for an
+    upstream that wants a token the browser must never hold. A `str`
+    is sent as is; a `Path` is read on every request (so a rotated
+    token needs no restart). Added *after* the incoming headers are
+    filtered, replacing any header of that name the client sent. If a
+    file is missing, unreadable or empty the request is answered
+    `503` and is **not** forwarded without the header.
+  * **routes** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – path prefixes (`"health"`, `"api/turn"`; whole segments,
+    relative to *strip_prefix*) that are forwarded; any other path
+    gets `404` at the proxy. `None` (default) forwards all. Dot
+    segments and encoded slashes are refused, not normalised.
+  * **refuse_cross_site_writes** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – answer `403` to a `POST`/`PUT`/`PATCH`
+    /`DELETE` that the browser marks as coming from another site
+    (`Sec-Fetch-Site`, else `Origin` against `Host`).
+    Requests with neither header (non-browser callers) pass.
 * **Returns:**
   An ASGI callable.
 

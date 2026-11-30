@@ -1,4 +1,4 @@
-> built 2026-11-30 09:52 UTC from d13264e (main) · enlace 0.1.69. Details: build_info.json
+> built 2026-11-30 22:48 UTC from 4948f9a (main) · enlace 0.1.70. Details: build_info.json
 
 # index.html.md
 
@@ -3789,6 +3789,7 @@ boundary.
 |--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                              |
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin. |
+| [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                        |
 
 ### Functions
 
@@ -3797,6 +3798,16 @@ boundary.
 | [`platform_cookie_filter`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_cookie_filter)(\*[, names, prefixes])       | Return a filter that keeps every cookie except the platform's own.                                                       |
 | [`platform_cookie_names`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_cookie_names)([platform])                   | The platform's own cookie names, honouring a custom session cookie name.                                                 |
 | [`platform_proxy_filters`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)([platform, ...])             | [`make_proxy_app()`](_autosummary/enlace.proxy.html.md#enlace.proxy.make_proxy_app) keyword arguments that keep platform credentials home. |
+
+### enlace.proxy.HeaderValue
+
+a literal
+string, or a `Path` whose (stripped) text is read on every request.
+
+* **Type:**
+  A header value for [`make_proxy_app()`](_autosummary/enlace.proxy.html.md#enlace.proxy.make_proxy_app)’s *add_request_headers*
+
+alias of [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### enlace.proxy.PLATFORM_COOKIE_NAMES *= ('enlace_session', 'enlace_csrf', 'enlace_oauth_state')*
 
@@ -3819,7 +3830,7 @@ Response headers a proxied upstream may not send on the platform origin:
 `Service-Worker-Allowed` could let a script under the app’s prefix
 register a service worker controlling the whole origin.
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=None, set_cookie_filter=None, drop_request_headers=(), drop_response_headers=())
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=None, set_cookie_filter=None, drop_request_headers=(), drop_response_headers=(), add_request_headers=None, routes=None, refuse_cross_site_writes=False)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -3839,6 +3850,21 @@ Create an ASGI app that proxies requests to *upstream*.
     (case-insensitive) never forwarded upstream / never passed back
     to the client. [`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters) gives all four
     filters as every enlace strategy applies them.
+  * **add_request_headers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]]]) – `{name: value}` headers the proxy adds, for an
+    upstream that wants a token the browser must never hold. A `str`
+    is sent as is; a `Path` is read on every request (so a rotated
+    token needs no restart). Added *after* the incoming headers are
+    filtered, replacing any header of that name the client sent. If a
+    file is missing, unreadable or empty the request is answered
+    `503` and is **not** forwarded without the header.
+  * **routes** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – path prefixes (`"health"`, `"api/turn"`; whole segments,
+    relative to *strip_prefix*) that are forwarded; any other path
+    gets `404` at the proxy. `None` (default) forwards all. Dot
+    segments and encoded slashes are refused, not normalised.
+  * **refuse_cross_site_writes** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – answer `403` to a `POST`/`PUT`/`PATCH`
+    /`DELETE` that the browser marks as coming from another site
+    (`Sec-Fetch-Site`, else `Origin` against `Host`).
+    Requests with neither header (non-browser callers) pass.
 * **Returns:**
   An ASGI callable.
 
@@ -5038,18 +5064,16 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-11-30 09:52 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/d13264eef76c8d84e9fac322170308d3f4fb0018"><code>d13264e</code></a> on branch <code>main</code>, for **enlace 0.1.69** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:48 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/4948f9a6ae3d28f56d51dc34d23529043b6e9d14"><code>4948f9a</code></a> on branch <code>main</code>, for **enlace 0.1.70** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.69) is behind the latest release on PyPI (0.1.70): `pip install enlace` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/d13264eef76c8d84e9fac322170308d3f4fb0018"><code>d13264eef76c8d84e9fac322170308d3f4fb0018</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/4948f9a6ae3d28f56d51dc34d23529043b6e9d14"><code>4948f9a6ae3d28f56d51dc34d23529043b6e9d14</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5060,9 +5084,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/46394373108">46394373108</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/46530360159">46530360159</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d13264eef76c8d84e9fac322170308d3f4fb0018</code> (in the history of the built commit) |
+| Event commit | <code>4948f9a6ae3d28f56d51dc34d23529043b6e9d14</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5087,13 +5111,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.70/">0.1.70</a>, newer than the documented version (0.1.69).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.70/">0.1.70</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout d13264eef76c8d84e9fac322170308d3f4fb0018
+git checkout 4948f9a6ae3d28f56d51dc34d23529043b6e9d14
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

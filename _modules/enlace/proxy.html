@@ -287,8 +287,9 @@
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">unquote</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">unquote</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 <span class="c1">#: Cookies the platform itself sets on its own origin -- enlace_auth's defaults</span>
 <span class="c1">#: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the</span>
@@ -494,6 +495,94 @@
     <span class="k">return</span> <span class="n">quote</span><span class="p">(</span><span class="n">remainder</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="n">_PATH_SAFE</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
 
 
+<span class="c1">#: A header value for :func:`make_proxy_app`'s *add_request_headers*: a literal</span>
+<span class="c1">#: string, or a ``Path`` whose (stripped) text is read on every request.</span>
+<span class="n">HeaderValue</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]</span>
+
+<span class="c1">#: Methods that do not change state; never refused by *refuse_cross_site_writes*.</span>
+<span class="n">_SAFE_METHODS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">,</span> <span class="s2">"OPTIONS"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_header_value</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">HeaderValue</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The header value to add, or ``None`` if it is not usable right now.</span>
+
+<span class="sd">    A ``Path`` is read at call time (so a rotated token needs no restart). A</span>
+<span class="sd">    missing, unreadable or empty file, or a value that would split the header</span>
+<span class="sd">    (CR, LF, NUL), is unusable.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Path</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">isascii</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">isprintable</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># empty, or would split/corrupt the header (CR, LF, NUL...)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_path_allowed</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">routes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the forwarded *path* lies under one of *routes* (segment prefixes).</span>
+
+<span class="sd">    Matched on the path as the upstream will receive it. Every segment is</span>
+<span class="sd">    percent-decoded once; a segment that decodes to ``.``, ``..`` or to</span>
+<span class="sd">    something holding ``/``, ``\\`` or NUL is refused, since the upstream (or</span>
+<span class="sd">    httpx) could read it as a different path than the one matched here.</span>
+
+<span class="sd">    &gt;&gt;&gt; routes = (("health",), ("api", "turn"))</span>
+<span class="sd">    &gt;&gt;&gt; [_path_allowed(p, routes) for p in</span>
+<span class="sd">    ...  ("/health", "/health/x", "/healthz", "/api/turn", "/api/x", "/%68ealth",</span>
+<span class="sd">    ...   "/health/../admin", "/a%2Fb", "/")]</span>
+<span class="sd">    [True, True, False, True, False, True, False, False, False]</span>
+<span class="sd">    """</span>
+    <span class="n">segments</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="n">seg</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
+        <span class="c1"># ";" (path parameters a Java upstream drops) and a "%" left after one</span>
+        <span class="c1"># decode (double encoding) could name another path upstream.</span>
+        <span class="k">if</span> <span class="n">seg</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"."</span><span class="p">,</span> <span class="s2">".."</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">seg</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"/</span><span class="se">\\\0</span><span class="s2">;%"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">segments</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">seg</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">segments</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">)])</span> <span class="o">==</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">routes</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cross_site_write</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">headers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a state-changing request is one a browser says came from elsewhere.</span>
+
+<span class="sd">    ``Sec-Fetch-Site`` decides when present: only ``same-origin`` and ``none``</span>
+<span class="sd">    (user-initiated) pass; ``same-site`` is another origin and is refused, as is</span>
+<span class="sd">    any value not known. Without it, an ``Origin`` header must name the</span>
+<span class="sd">    request's own ``Host`` (scheme is not compared, and ``Host`` is the</span>
+<span class="sd">    client's word, so this does not stop DNS rebinding; pair it with a</span>
+<span class="sd">    trusted-hosts check where the gateway is reachable on localhost); ``Origin:</span>
+<span class="sd">    null`` is refused. With neither, the</span>
+<span class="sd">    caller is not a browser and passes.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = lambda **kw: {k.replace("_", "-"): v for k, v in kw.items()}</span>
+<span class="sd">    &gt;&gt;&gt; post = {"method": "POST"}</span>
+<span class="sd">    &gt;&gt;&gt; _cross_site_write(post, h(sec_fetch_site="cross-site"))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _cross_site_write(post, h(origin="https://a.example", host="a.example"))</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; _cross_site_write(post, h(origin="https://evil.example", host="a.example"))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _cross_site_write({"method": "GET"}, h(sec_fetch_site="cross-site"))</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"method"</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_SAFE_METHODS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">site</span> <span class="o">=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sec-fetch-site"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">site</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">site</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"same-origin"</span><span class="p">,</span> <span class="s2">"none"</span><span class="p">)</span>
+    <span class="n">origin</span> <span class="o">=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">netloc</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">origin</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span><span class="o">.</span><span class="n">netloc</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">netloc</span> <span class="ow">or</span> <span class="n">netloc</span> <span class="o">!=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+
+
 <span class="c1"># Default per-request timeout (seconds) for proxied requests. Bounds a hung</span>
 <span class="c1"># upstream so a stuck app can't tie up the gateway indefinitely.</span>
 <span class="n">_DEFAULT_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">60.0</span>
@@ -528,6 +617,9 @@
     <span class="n">set_cookie_filter</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">CookieFilter</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">drop_request_headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">drop_response_headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">add_request_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderValue</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">routes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create an ASGI app that proxies requests to *upstream*.</span>
 
@@ -547,6 +639,21 @@
 <span class="sd">            (case-insensitive) never forwarded upstream / never passed back</span>
 <span class="sd">            to the client. :func:`platform_proxy_filters` gives all four</span>
 <span class="sd">            filters as every enlace strategy applies them.</span>
+<span class="sd">        add_request_headers: ``{name: value}`` headers the proxy adds, for an</span>
+<span class="sd">            upstream that wants a token the browser must never hold. A ``str``</span>
+<span class="sd">            is sent as is; a ``Path`` is read on every request (so a rotated</span>
+<span class="sd">            token needs no restart). Added *after* the incoming headers are</span>
+<span class="sd">            filtered, replacing any header of that name the client sent. If a</span>
+<span class="sd">            file is missing, unreadable or empty the request is answered</span>
+<span class="sd">            ``503`` and is **not** forwarded without the header.</span>
+<span class="sd">        routes: path prefixes (``"health"``, ``"api/turn"``; whole segments,</span>
+<span class="sd">            relative to *strip_prefix*) that are forwarded; any other path</span>
+<span class="sd">            gets ``404`` at the proxy. ``None`` (default) forwards all. Dot</span>
+<span class="sd">            segments and encoded slashes are refused, not normalised.</span>
+<span class="sd">        refuse_cross_site_writes: answer ``403`` to a ``POST``/``PUT``/``PATCH``</span>
+<span class="sd">            /``DELETE`` that the browser marks as coming from another site</span>
+<span class="sd">            (``Sec-Fetch-Site``, else ``Origin`` against ``Host``).</span>
+<span class="sd">            Requests with neither header (non-browser callers) pass.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        An ASGI callable.</span>
@@ -558,6 +665,9 @@
         <span class="n">set_cookie_filter</span><span class="o">=</span><span class="n">set_cookie_filter</span><span class="p">,</span>
         <span class="n">drop_request_headers</span><span class="o">=</span><span class="n">drop_request_headers</span><span class="p">,</span>
         <span class="n">drop_response_headers</span><span class="o">=</span><span class="n">drop_response_headers</span><span class="p">,</span>
+        <span class="n">add_request_headers</span><span class="o">=</span><span class="n">add_request_headers</span><span class="p">,</span>
+        <span class="n">routes</span><span class="o">=</span><span class="n">routes</span><span class="p">,</span>
+        <span class="n">refuse_cross_site_writes</span><span class="o">=</span><span class="n">refuse_cross_site_writes</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -575,14 +685,31 @@
         <span class="n">set_cookie_filter</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">CookieFilter</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">drop_request_headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
         <span class="n">drop_response_headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+        <span class="n">add_request_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderValue</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">routes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">routes</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"routes must be an iterable of prefixes, not one string"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_routes</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">routes</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">routes</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_add_request</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">add_request_headers</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_refuse_cross_site</span> <span class="o">=</span> <span class="n">refuse_cross_site_writes</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request_extra</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_add_request</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">cookie_filter</span> <span class="o">=</span> <span class="n">cookie_filter</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set_cookie_filter</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">cookie_filter</span> <span class="k">if</span> <span class="n">set_cookie_filter</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">set_cookie_filter</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">"transfer-encoding"</span><span class="p">,</span> <span class="s2">"connection"</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span>
-            <span class="n">h</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">drop_request_headers</span>
-        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">{</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">"transfer-encoding"</span><span class="p">,</span> <span class="s2">"connection"</span><span class="p">}</span>
+            <span class="o">|</span> <span class="p">{</span><span class="n">h</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">drop_request_headers</span><span class="p">}</span>
+            <span class="o">|</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request_extra</span>  <span class="c1"># the client never supplies an added header</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_drop_response</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"transfer-encoding"</span><span class="p">,</span> <span class="s2">"connection"</span><span class="p">,</span> <span class="s2">"keep-alive"</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span>
             <span class="n">h</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">drop_response_headers</span>
         <span class="p">}</span>
@@ -620,6 +747,24 @@
         <span class="c1"># The upstream path, as the client encoded it (see _upstream_path).</span>
         <span class="n">path</span> <span class="o">=</span> <span class="n">_upstream_path</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">strip_prefix</span><span class="p">)</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_routes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_path_allowed</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_routes</span><span class="p">):</span>
+            <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="mi">404</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"Not Found"</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_refuse_cross_site</span> <span class="ow">and</span> <span class="n">_cross_site_write</span><span class="p">(</span>
+            <span class="n">scope</span><span class="p">,</span> <span class="n">_first_values</span><span class="p">(</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headers"</span><span class="p">,</span> <span class="p">[]))</span>
+        <span class="p">):</span>
+            <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="mi">403</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"Forbidden: cross-site write refused"</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_request</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">_read_header_value</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span>
+                    <span class="n">send</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"Service Unavailable: upstream is not set up"</span>
+                <span class="p">)</span>
+                <span class="k">return</span>
+            <span class="n">added</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+
         <span class="n">query</span> <span class="o">=</span> <span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"query_string"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
         <span class="c1"># httpx.Request(url=...) does not apply AsyncClient.base_url (only the</span>
         <span class="c1"># convenience methods like client.get/post do). Construct the absolute</span>
@@ -640,8 +785,11 @@
         <span class="n">headers</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headers"</span><span class="p">,</span> <span class="p">[]):</span>
             <span class="n">name</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request</span><span class="p">:</span>
-                <span class="k">continue</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_request</span>
+                <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_request</span>
+            <span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># (an underscore twin maps to the same CGI/WSGI key)</span>
             <span class="n">decoded</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"cookie"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">cookie_filter</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">decoded</span> <span class="o">=</span> <span class="n">_filter_cookie_header</span><span class="p">(</span><span class="n">decoded</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cookie_filter</span><span class="p">)</span>
@@ -653,6 +801,8 @@
                 <span class="n">sep</span> <span class="o">=</span> <span class="s2">"; "</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"cookie"</span> <span class="k">else</span> <span class="s2">", "</span>
                 <span class="n">decoded</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">headers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}{</span><span class="n">sep</span><span class="si">}{</span><span class="n">decoded</span><span class="si">}</span><span class="s2">"</span>
             <span class="n">headers</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">decoded</span>
+
+        <span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">added</span><span class="p">)</span>  <span class="c1"># after filtering: the client cannot pre-empt it</span>
 
         <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
 
@@ -736,6 +886,14 @@
     <span class="k">await</span> <span class="n">send</span><span class="p">({</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"websocket.close"</span><span class="p">,</span> <span class="s2">"code"</span><span class="p">:</span> <span class="n">_WS_REFUSED_CLOSE_CODE</span><span class="p">})</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_values</span><span class="p">(</span><span class="n">raw_headers</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Lower-cased header name -&gt; its first value (for single-valued checks)."""</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">raw_headers</span><span class="p">:</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">v</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send a simple error response."""</span>
     <span class="k">await</span> <span class="n">send</span><span class="p">(</span>
@@ -780,7 +938,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=12f02d91"></script>
+</div><script src="../../_static/documentation_options.js?v=559c6d19"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

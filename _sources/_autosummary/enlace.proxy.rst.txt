@@ -11,6 +11,7 @@ enlace.proxy
       PLATFORM_COOKIE_NAMES
       PLATFORM_CREDENTIAL_REQUEST_HEADERS
       PLATFORM_UNSAFE_RESPONSE_HEADERS
+      HeaderValue
    
    .. rubric:: Functions
 
