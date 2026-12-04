@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-30T23:05:42Z",
+  "built_at": "2026-12-04T20:32:14Z",
   "package": {
     "name": "enlace",
-    "version": "0.1.71",
+    "version": "0.1.72",
     "display_name": "enlace",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b65ff581cb103324e578d77ae2f402119141d14b",
-    "short_commit": "b65ff58",
+    "commit": "746b008937cedbb0d4bb415d6fa82493e6322982",
+    "short_commit": "746b008",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/enlace",
-    "commit_url": "https://github.com/i2mint/enlace/commit/b65ff581cb103324e578d77ae2f402119141d14b",
+    "commit_url": "https://github.com/i2mint/enlace/commit/746b008937cedbb0d4bb415d6fa82493e6322982",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/enlace",
-    "sha": "b65ff581cb103324e578d77ae2f402119141d14b",
+    "sha": "746b008937cedbb0d4bb415d6fa82493e6322982",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "46533091370",
-    "run_url": "https://github.com/i2mint/enlace/actions/runs/46533091370",
+    "run_id": "47419236487",
+    "run_url": "https://github.com/i2mint/enlace/actions/runs/47419236487",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.71",
-    "relation": "same",
+    "latest": "0.1.73",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout b65ff581cb103324e578d77ae2f402119141d14b\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout 746b008937cedbb0d4bb415d6fa82493e6322982\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.72) is behind the latest release on PyPI (0.1.73): `pip install enlace` gives newer code than these docs describe."
+    ]
   }
 }
