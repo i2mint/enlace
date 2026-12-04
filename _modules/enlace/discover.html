@@ -508,14 +508,15 @@
         <span class="p">)</span>
 
         <span class="c1"># Apply all TOML fields (same mapping as _apply_overrides)</span>
-        <span class="n">fields</span><span class="p">,</span> <span class="n">provenance</span> <span class="o">=</span> <span class="n">_overlay_toml_fields</span><span class="p">(</span>
-            <span class="n">fields</span><span class="p">,</span>
-            <span class="n">provenance</span><span class="p">,</span>
-            <span class="n">toml_data</span><span class="p">,</span>
-            <span class="n">app_dir</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">fields</span><span class="p">[</span><span class="s2">"provenance"</span><span class="p">]</span> <span class="o">=</span> <span class="n">provenance</span>
-        <span class="k">return</span> <span class="n">AppConfig</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_naming_app_toml</span><span class="p">(</span><span class="n">app_dir</span><span class="p">):</span>
+            <span class="n">fields</span><span class="p">,</span> <span class="n">provenance</span> <span class="o">=</span> <span class="n">_overlay_toml_fields</span><span class="p">(</span>
+                <span class="n">fields</span><span class="p">,</span>
+                <span class="n">provenance</span><span class="p">,</span>
+                <span class="n">toml_data</span><span class="p">,</span>
+                <span class="n">app_dir</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">fields</span><span class="p">[</span><span class="s2">"provenance"</span><span class="p">]</span> <span class="o">=</span> <span class="n">provenance</span>
+            <span class="k">return</span> <span class="n">AppConfig</span><span class="p">(</span><span class="o">**</span><span class="n">fields</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_find_entry_point</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">app_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">override</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -634,18 +635,20 @@
 <span class="w">        </span><span class="sd">"""Apply per-app TOML overrides to a discovered asgi-mode config."""</span>
         <span class="n">updates</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">provenance</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">provenance</span><span class="p">)</span>
-        <span class="n">updates</span><span class="p">,</span> <span class="n">provenance</span> <span class="o">=</span> <span class="n">_overlay_toml_fields</span><span class="p">(</span>
-            <span class="n">updates</span><span class="p">,</span>
-            <span class="n">provenance</span><span class="p">,</span>
-            <span class="n">toml_data</span><span class="p">,</span>
-            <span class="n">app_dir</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">_naming_app_toml</span><span class="p">(</span><span class="n">app_dir</span><span class="p">):</span>
+            <span class="n">updates</span><span class="p">,</span> <span class="n">provenance</span> <span class="o">=</span> <span class="n">_overlay_toml_fields</span><span class="p">(</span>
+                <span class="n">updates</span><span class="p">,</span>
+                <span class="n">provenance</span><span class="p">,</span>
+                <span class="n">toml_data</span><span class="p">,</span>
+                <span class="n">app_dir</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="n">updates</span><span class="p">[</span><span class="s2">"provenance"</span><span class="p">]</span> <span class="o">=</span> <span class="n">provenance</span>
         <span class="c1"># Revalidate, don't ``model_copy(update=...)``: pydantic skips</span>
         <span class="c1"># validation on a copy, so a TOML ``listed = "false"`` would stay the</span>
         <span class="c1"># (truthy) string and fail open. The non-asgi path builds with</span>
         <span class="c1"># ``AppConfig(**fields)``; this makes both paths coerce and reject alike.</span>
-        <span class="k">return</span> <span class="n">AppConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">({</span><span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="o">**</span><span class="n">updates</span><span class="p">})</span>
+        <span class="k">with</span> <span class="n">_naming_app_toml</span><span class="p">(</span><span class="n">app_dir</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">AppConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">({</span><span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="o">**</span><span class="n">updates</span><span class="p">})</span>
 
 <div class="viewcode-block" id="ConventionDiscoverer.discover_app_dir">
 <a class="viewcode-back" href="../../_autosummary/enlace.discover.html#enlace.ConventionDiscoverer.discover_app_dir">[docs]</a>
@@ -668,6 +671,37 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discover_app</span><span class="p">(</span><span class="n">app_dir</span><span class="p">,</span> <span class="n">app_dir</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span></div>
 </div>
 
+
+
+<span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_naming_app_toml</span><span class="p">(</span><span class="n">app_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Re-raise a pydantic ``ValidationError`` from an app's ``app.toml`` naming the</span>
+<span class="sd">    app and the file (#116), as a ``ValidationError`` still (callers catch that).</span>
+
+<span class="sd">    &gt;&gt;&gt; import tempfile</span>
+<span class="sd">    &gt;&gt;&gt; from pydantic import BaseModel, ValidationError</span>
+<span class="sd">    &gt;&gt;&gt; class M(BaseModel):</span>
+<span class="sd">    ...     x: int</span>
+<span class="sd">    &gt;&gt;&gt; try:</span>
+<span class="sd">    ...     with _naming_app_toml(Path("apps/foo")):</span>
+<span class="sd">    ...         M(x="no")</span>
+<span class="sd">    ... except ValidationError as e:</span>
+<span class="sd">    ...     print(str(e).splitlines()[0])</span>
+<span class="sd">    1 validation error for M (app 'foo', apps/foo/app.toml)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">ValidationError</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span>
+    <span class="k">except</span> <span class="n">ValidationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"app </span><span class="si">{</span><span class="n">app_dir</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, </span><span class="si">{</span><span class="n">app_dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="s1">'app.toml'</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">named</span> <span class="o">=</span> <span class="n">ValidationError</span><span class="o">.</span><span class="n">from_exception_data</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">(</span><span class="n">include_url</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># an error shape pydantic will not rebuild: keep it readable</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+        <span class="k">raise</span> <span class="n">named</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_load_toml</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -1009,7 +1043,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=dc6d8394"></script>
+</div><script src="../../_static/documentation_options.js?v=752df7f2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
