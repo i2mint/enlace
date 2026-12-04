@@ -234,14 +234,15 @@ class ConventionDiscoverer:
         )
 
         # Apply all TOML fields (same mapping as _apply_overrides)
-        fields, provenance = _overlay_toml_fields(
-            fields,
-            provenance,
-            toml_data,
-            app_dir,
-        )
-        fields["provenance"] = provenance
-        return AppConfig(**fields)
+        with _naming_app_toml(app_dir):
+            fields, provenance = _overlay_toml_fields(
+                fields,
+                provenance,
+                toml_data,
+                app_dir,
+            )
+            fields["provenance"] = provenance
+            return AppConfig(**fields)
 
     def _find_entry_point(
         self, app_dir: Path, *, override: Optional[str] = None
@@ -360,18 +361,20 @@ class ConventionDiscoverer:
         """Apply per-app TOML overrides to a discovered asgi-mode config."""
         updates: dict = {}
         provenance = dict(config.provenance)
-        updates, provenance = _overlay_toml_fields(
-            updates,
-            provenance,
-            toml_data,
-            app_dir,
-        )
+        with _naming_app_toml(app_dir):
+            updates, provenance = _overlay_toml_fields(
+                updates,
+                provenance,
+                toml_data,
+                app_dir,
+            )
         updates["provenance"] = provenance
         # Revalidate, don't ``model_copy(update=...)``: pydantic skips
         # validation on a copy, so a TOML ``listed = "false"`` would stay the
         # (truthy) string and fail open. The non-asgi path builds with
         # ``AppConfig(**fields)``; this makes both paths coerce and reject alike.
-        return AppConfig.model_validate({**dict(config), **updates})
+        with _naming_app_toml(app_dir):
+            return AppConfig.model_validate({**dict(config), **updates})
 
     def discover_app_dir(self, app_dir: Path) -> Optional[AppConfig]:
         """Discover a single directory that IS the app itself.
@@ -390,6 +393,37 @@ class ConventionDiscoverer:
         if is_skippable(app_dir.name):
             return None
         return self._discover_app(app_dir, app_dir.parent)
+
+
+@contextlib.contextmanager
+def _naming_app_toml(app_dir: Path):
+    """Re-raise a pydantic ``ValidationError`` from an app's ``app.toml`` naming the
+    app and the file (#116), as a ``ValidationError`` still (callers catch that).
+
+    >>> import tempfile
+    >>> from pydantic import BaseModel, ValidationError
+    >>> class M(BaseModel):
+    ...     x: int
+    >>> try:
+    ...     with _naming_app_toml(Path("apps/foo")):
+    ...         M(x="no")
+    ... except ValidationError as e:
+    ...     print(str(e).splitlines()[0])
+    1 validation error for M (app 'foo', apps/foo/app.toml)
+    """
+    from pydantic import ValidationError
+
+    try:
+        yield
+    except ValidationError as exc:
+        where = f"app {app_dir.name!r}, {app_dir / 'app.toml'}"
+        try:
+            named = ValidationError.from_exception_data(
+                f"{exc.title} ({where})", exc.errors(include_url=False)
+            )
+        except Exception:  # an error shape pydantic will not rebuild: keep it readable
+            raise ValueError(f"{where}: {exc}") from exc
+        raise named from exc
 
 
 def _load_toml(path: Path) -> dict:
