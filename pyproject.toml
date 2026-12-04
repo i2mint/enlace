@@ -24,6 +24,9 @@ classifiers = [
 ]
 dependencies = [
     "fastapi>=0.100.0",
+    # fastapi 0.165.1 calls opentelemetry's get_logger with the pre-1.46 signature, so
+    # every request raises TypeError under 1.46.0 (2026-12). Drop this once fastapi is fixed.
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.23.0",
     "pydantic>=2.0.0",
     "cw>=0.1.1,<0.2",
