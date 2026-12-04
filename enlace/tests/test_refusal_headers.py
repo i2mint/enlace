@@ -50,7 +50,7 @@ def test_a_refused_request_carries_the_deploy_headers(single_app_dir, tmp_path):
 
 
 def test_a_broken_app_behind_the_gate_is_named_by_meta(tmp_apps_dir, tmp_path):
-    """/_meta lists an app that failed to load, by name and stage, no message or traceback."""
+    """/_meta names an app that failed to load: its stage and exception type only."""
     from enlace.tests.conftest import BROKEN_MODULE
 
     for name, code in [
