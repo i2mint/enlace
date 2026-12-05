@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping, Optional, Union
 from urllib.parse import quote, unquote, urlsplit
 
+from enlace.util import path_under
+
 #: Cookies the platform itself sets on its own origin -- enlace_auth's defaults
 #: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the
 #: social-login ``enlace_oauth_state`` cookie, the self-service sign-up's
@@ -196,7 +198,7 @@ def _upstream_path(scope, strip_prefix: str = "") -> str:
     """
     path = scope.get("path") or "/"
     prefix = strip_prefix.rstrip("/")
-    if prefix and (path == prefix or path.startswith(prefix + "/")):
+    if prefix and path_under(prefix, path):
         remainder = path[len(prefix) :]
     else:  # not under the prefix segment-wise (no Mount routes this): forward as is
         remainder, prefix = path, ""

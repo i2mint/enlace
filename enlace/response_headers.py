@@ -58,6 +58,8 @@ from collections.abc import Mapping, Sequence
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from enlace.util import path_under  # noqa: F401  (re-exported: its first home)
+
 logger = logging.getLogger(__name__)
 
 #: What ``cross_origin_isolated`` sends. ``require-corp`` rather than ``credentialless``
@@ -257,15 +259,6 @@ def header_rules_for_app(app) -> list[tuple[str, str, dict[str, str]]]:
         for mount in app_mounts(app)
         for sub, headers in table.items()
     ]
-
-
-def path_under(prefix: str, path: str) -> bool:
-    """Whether *path* is *prefix* or below it, by whole segments.
-
-    >>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
-    (True, False)
-    """
-    return path == prefix or path.startswith(prefix + "/")
 
 
 class ResponseHeadersMiddleware:
