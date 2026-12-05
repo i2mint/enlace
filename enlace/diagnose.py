@@ -18,15 +18,81 @@ Or from the CLI::
 """
 
 import ast
+import importlib.machinery
 import json as json_module
 import logging
 import re
+import sys
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
 _logger = logging.getLogger("enlace.diagnose")
+
+# ---------------------------------------------------------------------------
+# App-dir names that collide with importable packages
+# ---------------------------------------------------------------------------
+
+
+def shadowed_module(directory, *, search_path=None) -> Optional[str]:
+    """Where a module importable under *directory*'s name lives, if not in it.
+
+    enlace imports an app as ``<source dir>.<app dir>.server``, with the source
+    dir's parent on ``sys.path``: the *source dir* (the apps container, or the
+    parent of an app listed in ``app_dirs``) is the top-level package. When that
+    directory is named like an installed or standard-library module (an app kept
+    in a checkout named after the package it fronts, ``foo/studio/``), the regular
+    package wins and ``foo.studio`` is not found; with an ``__init__.py`` the
+    directory shadows the package for the whole process instead, breaking every
+    app that imports it. Returns the other module's origin (a path, or
+    ``"built-in"``), or ``None`` when the name is free. *search_path* defaults to
+    ``sys.path`` minus *directory*'s parent; namespace packages (directories with
+    no ``__init__.py``) merge with it and are ignored.
+
+    >>> import tempfile, pathlib
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     shadowed_module(pathlib.Path(d) / "json") is not None
+    ...     shadowed_module(pathlib.Path(d) / "my_unique_dir_xyz") is None
+    True
+    True
+    """
+    directory = Path(directory).resolve()
+    name = directory.name
+    if not name.isidentifier():
+        return None
+    if name in sys.builtin_module_names:
+        return "built-in"
+    if search_path is None:
+        parent = directory.parent
+
+        def _is_parent(entry: str) -> bool:
+            try:
+                return Path(entry or ".").resolve() == parent
+            except OSError:
+                return False
+
+        search_path = [p for p in sys.path if not _is_parent(p)]
+    spec = importlib.machinery.PathFinder.find_spec(name, search_path)
+    origin = getattr(spec, "origin", None)
+    if spec is None or origin in (None, "namespace"):
+        return None
+    if Path(origin).resolve().is_relative_to(directory):
+        return None
+    return origin
+
+
+def shadowing_warning(directory, app_names, *, origin: str) -> str:
+    """The one-line warning for a source dir whose name is an importable module."""
+    name = Path(directory).name
+    apps = ", ".join(sorted(app_names))
+    return (
+        f"{name}: the directory {apps} is imported from is also an importable "
+        f"module ({origin}), and enlace imports apps as {name}.<app>.server, so "
+        "one shadows the other. Rename that directory, or move the app into one "
+        "whose name is free."
+    )
+
 
 # ---------------------------------------------------------------------------
 # Data structures
