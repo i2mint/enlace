@@ -749,6 +749,14 @@
         <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="s2">"Serve an auto-generated index page at / listing all apps"</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">api_docs</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Serve the platform app's own API docs (``/docs``, ``/redoc``, "</span>
+            <span class="s2">"``/openapi.json``). ``false`` turns all three off, for a deployment "</span>
+            <span class="s2">"that should not publish its route shapes. Apps' own docs are theirs."</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
     <span class="n">landing_app</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
@@ -1081,7 +1089,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=752df7f2"></script>
+</div><script src="../../_static/documentation_options.js?v=9d0eb642"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

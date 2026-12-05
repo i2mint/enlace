@@ -548,6 +548,13 @@
 <span class="sd">    added when the underlying value is present — a stub manifest produces a</span>
 <span class="sd">    short header set (just ``X-Deploy-App``), not bogus SHAs. Values are</span>
 <span class="sd">    percent-encoded where they are not plain ASCII (see :func:`header_value`).</span>
+
+<span class="sd">    A response that already carries one of these three headers is left as it</span>
+<span class="sd">    is: the identity set is never mixed from two manifests. That lets a second</span>
+<span class="sd">    instance with only a platform manifest sit outside compose-time plugins</span>
+<span class="sd">    and name the platform on the responses a plugin answers itself (an auth</span>
+<span class="sd">    gate's refusal), while the inner instance names the app only on responses</span>
+<span class="sd">    that reached it.</span>
 <span class="sd">    """</span>
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">):</span>
@@ -575,12 +582,21 @@
         <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_with_headers</span><span class="p">(</span><span class="n">message</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"http.response.start"</span><span class="p">:</span>
                 <span class="n">headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headers"</span><span class="p">,</span> <span class="p">[]))</span>
-                <span class="n">headers</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span>
-                <span class="n">message</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">message</span><span class="p">,</span> <span class="s2">"headers"</span><span class="p">:</span> <span class="n">headers</span><span class="p">}</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_is_deploy_header</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">):</span>
+                    <span class="n">headers</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span>
+                    <span class="n">message</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">message</span><span class="p">,</span> <span class="s2">"headers"</span><span class="p">:</span> <span class="n">headers</span><span class="p">}</span>
             <span class="k">await</span> <span class="n">send</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
 
         <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send_with_headers</span><span class="p">)</span></div>
 
+
+
+<span class="c1">#: The identity headers :class:`DeployHeadersMiddleware` writes.</span>
+<span class="n">DEPLOY_HEADER_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="sa">b</span><span class="s2">"x-deploy-app"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"x-deploy-sha"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"x-deploy-time"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_deploy_header</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">DEPLOY_HEADER_NAMES</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_meta_snippet</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="n">DeployManifest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">]:</span>
@@ -672,7 +688,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=752df7f2"></script>
+</div><script src="../../_static/documentation_options.js?v=9d0eb642"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -306,6 +306,9 @@ hidden from end users by default — apps can opt to surface the data visibly
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.manifest.RUNTIME_VERSION_KEY" title="enlace.manifest.RUNTIME_VERSION_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RUNTIME_VERSION_KEY</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/_meta</span></code> key carrying the enlace version the gateway is <em>running</em>, added at serve time.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.manifest.DEPLOY_HEADER_NAMES" title="enlace.manifest.DEPLOY_HEADER_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEPLOY_HEADER_NAMES</span></code></a></p></td>
+<td><p>The identity headers <a class="reference internal" href="#enlace.manifest.DeployHeadersMiddleware" title="enlace.manifest.DeployHeadersMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">DeployHeadersMiddleware</span></code></a> writes.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -350,6 +353,12 @@ hidden from end users by default — apps can opt to surface the data visibly
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.manifest.DEPLOY_HEADER_NAMES">
+<span class="sig-prename descclassname"><span class="pre">enlace.manifest.</span></span><span class="sig-name descname"><span class="pre">DEPLOY_HEADER_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({b'x-deploy-app',</span> <span class="pre">b'x-deploy-sha',</span> <span class="pre">b'x-deploy-time'})</span></span><a class="headerlink" href="#enlace.manifest.DEPLOY_HEADER_NAMES" title="Link to this definition">¶</a></dt>
+<dd><p>The identity headers <a class="reference internal" href="#enlace.manifest.DeployHeadersMiddleware" title="enlace.manifest.DeployHeadersMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">DeployHeadersMiddleware</span></code></a> writes.</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="enlace.manifest.DeployHeadersMiddleware">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.manifest.</span></span><span class="sig-name descname"><span class="pre">DeployHeadersMiddleware</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">app</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">manifests_by_prefix</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">platform_manifest</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/manifest.html#DeployHeadersMiddleware"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.manifest.DeployHeadersMiddleware" title="Link to this definition">¶</a></dt>
@@ -361,6 +370,12 @@ per-app prefix matches, the platform manifest fills in. Headers are only
 added when the underlying value is present — a stub manifest produces a
 short header set (just <code class="docutils literal notranslate"><span class="pre">X-Deploy-App</span></code>), not bogus SHAs. Values are
 percent-encoded where they are not plain ASCII (see <a class="reference internal" href="#enlace.manifest.header_value" title="enlace.manifest.header_value"><code class="xref py py-func docutils literal notranslate"><span class="pre">header_value()</span></code></a>).</p>
+<p>A response that already carries one of these three headers is left as it
+is: the identity set is never mixed from two manifests. That lets a second
+instance with only a platform manifest sit outside compose-time plugins
+and name the platform on the responses a plugin answers itself (an auth
+gate’s refusal), while the inner instance names the app only on responses
+that reached it.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -567,6 +582,7 @@ available; serve minimal stubs”.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">enlace.manifest</a><ul>
+<li><a class="reference internal" href="#enlace.manifest.DEPLOY_HEADER_NAMES"><code class="docutils literal notranslate"><span class="pre">DEPLOY_HEADER_NAMES</span></code></a></li>
 <li><a class="reference internal" href="#enlace.manifest.DeployHeadersMiddleware"><code class="docutils literal notranslate"><span class="pre">DeployHeadersMiddleware</span></code></a></li>
 <li><a class="reference internal" href="#enlace.manifest.DeployManifest"><code class="docutils literal notranslate"><span class="pre">DeployManifest</span></code></a><ul>
 <li><a class="reference internal" href="#enlace.manifest.DeployManifest.model_config"><code class="docutils literal notranslate"><span class="pre">DeployManifest.model_config</span></code></a></li>
@@ -598,7 +614,7 @@ available; serve minimal stubs”.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=752df7f2"></script>
+</div><script src="../_static/documentation_options.js?v=9d0eb642"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

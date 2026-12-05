@@ -1,4 +1,4 @@
-> built 2026-12-04 20:37 UTC from df8da07 (main) · enlace 0.1.73. Details: build_info.json
+> built 2026-12-05 00:57 UTC from 1a192a5 (main) · enlace 0.1.74. Details: build_info.json
 
 # index.html.md
 
@@ -245,6 +245,7 @@ cors_origins = ["*"]                # default: any origin, never with credential
                                     # or list origins ("https://host[:port]") that may
                                     # send credentials (then only those get CORS);
                                     # [] = no CORS. "*" can't be mixed; "null" refused.
+api_docs = true                     # the platform's /docs, /redoc, /openapi.json; false turns them off
 
 [conventions]
 entry_points = ["server.py", "app.py", "main.py"]
@@ -457,7 +458,7 @@ Values expand `~` and `${VAR:-default}`. The mount sits under the app’s route,
 
 ### Deploy manifest (`/_meta`)
 
-enlace answers “what is actually deployed?” via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.
+enlace answers “what is actually deployed?” via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers: the app’s on a response the app (or its mount) served, the platform’s on one a compose-time plugin answered itself, so an auth gate’s refusal says which deploy refused it without naming the app behind the gate. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.
 
 `enlace_version` is what the deploy recorded (or, when the manifest records none, the running version); `enlace_runtime_version` is always the enlace actually running, added at serve time. They differ after an engine-only upgrade (a new wheel and a restart, no redeploy), and `enlace doctor` warns when they do.
 
@@ -1593,7 +1594,7 @@ Meta-conventions controlling how apps are discovered.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
+### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -2988,6 +2989,13 @@ added when the underlying value is present — a stub manifest produces a
 short header set (just `X-Deploy-App`), not bogus SHAs. Values are
 percent-encoded where they are not plain ASCII (see `header_value()`).
 
+A response that already carries one of these three headers is left as it
+is: the identity set is never mixed from two manifests. That lets a second
+instance with only a platform manifest sit outside compose-time plugins
+and name the platform on the responses a plugin answers itself (an auth
+gate’s refusal), while the inner instance names the app only on responses
+that reached it.
+
 ### *class* enlace.DeployManifest(\*, schema_version=1, app, deployed_at=None, deployer=None, platform=None, app_source=<factory>, platform_source=<factory>, externals=<factory>, enlace_version=None, extra=<factory>)
 
 Bases: `BaseModel`
@@ -3129,7 +3137,7 @@ boot does.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
+### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -3533,9 +3541,10 @@ See [https://github.com/i2mint/enlace/issues/18](https://github.com/i2mint/enlac
 
 ### Module Attributes
 
-| [`MANIFEST_ERROR_KEY`](_autosummary/enlace.manifest.html.md#enlace.manifest.MANIFEST_ERROR_KEY)   | `extra` key naming why an on-disk manifest was not used.                                |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`RUNTIME_VERSION_KEY`](_autosummary/enlace.manifest.html.md#enlace.manifest.RUNTIME_VERSION_KEY)  | `/_meta` key carrying the enlace version the gateway is *running*, added at serve time. |
+| [`MANIFEST_ERROR_KEY`](_autosummary/enlace.manifest.html.md#enlace.manifest.MANIFEST_ERROR_KEY)   | `extra` key naming why an on-disk manifest was not used.                                              |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`RUNTIME_VERSION_KEY`](_autosummary/enlace.manifest.html.md#enlace.manifest.RUNTIME_VERSION_KEY)  | `/_meta` key carrying the enlace version the gateway is *running*, added at serve time.               |
+| [`DEPLOY_HEADER_NAMES`](_autosummary/enlace.manifest.html.md#enlace.manifest.DEPLOY_HEADER_NAMES)  | The identity headers [`DeployHeadersMiddleware`](_autosummary/enlace.manifest.html.md#enlace.manifest.DeployHeadersMiddleware) writes. |
 
 ### Functions
 
@@ -3554,6 +3563,10 @@ See [https://github.com/i2mint/enlace/issues/18](https://github.com/i2mint/enlac
 | [`ExternalRef`](_autosummary/enlace.manifest.html.md#enlace.manifest.ExternalRef)(\*[, sha, version])                   | Identity for an externally-installed dependency (e.g. an editable sibling). |
 | [`SourceRef`](_autosummary/enlace.manifest.html.md#enlace.manifest.SourceRef)(\*[, sha, ref, dirty, local_path, ...]) | Git identity for a single source tree (app or platform).                    |
 
+### enlace.manifest.DEPLOY_HEADER_NAMES *= frozenset({b'x-deploy-app', b'x-deploy-sha', b'x-deploy-time'})*
+
+The identity headers [`DeployHeadersMiddleware`](_autosummary/enlace.manifest.html.md#enlace.manifest.DeployHeadersMiddleware) writes.
+
 ### *class* enlace.manifest.DeployHeadersMiddleware(app, , manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
@@ -3566,6 +3579,13 @@ per-app prefix matches, the platform manifest fills in. Headers are only
 added when the underlying value is present — a stub manifest produces a
 short header set (just `X-Deploy-App`), not bogus SHAs. Values are
 percent-encoded where they are not plain ASCII (see [`header_value()`](_autosummary/enlace.manifest.html.md#enlace.manifest.header_value)).
+
+A response that already carries one of these three headers is left as it
+is: the identity set is never mixed from two manifests. That lets a second
+instance with only a platform manifest sit outside compose-time plugins
+and name the platform on the responses a plugin answers itself (an auth
+gate’s refusal), while the inner instance names the app only on responses
+that reached it.
 
 ### *class* enlace.manifest.DeployManifest(\*, schema_version=1, app, deployed_at=None, deployer=None, platform=None, app_source=<factory>, platform_source=<factory>, externals=<factory>, enlace_version=None, extra=<factory>)
 
@@ -5188,7 +5208,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-04 20:37 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/df8da07339861fc387e7cb479694bee377439909"><code>df8da07</code></a> on branch <code>main</code>, for **enlace 0.1.73** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 00:57 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/1a192a5c133f70751a30b58668aa5d7234458989"><code>1a192a5</code></a> on branch <code>main</code>, for **enlace 0.1.74** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5197,7 +5217,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/df8da07339861fc387e7cb479694bee377439909"><code>df8da07339861fc387e7cb479694bee377439909</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/1a192a5c133f70751a30b58668aa5d7234458989"><code>1a192a5c133f70751a30b58668aa5d7234458989</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5208,9 +5228,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47420112111">47420112111</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47457859357">47457859357</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>df8da07339861fc387e7cb479694bee377439909</code> (in the history of the built commit) |
+| Event commit | <code>1a192a5c133f70751a30b58668aa5d7234458989</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5235,13 +5255,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.73/">0.1.73</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.74/">0.1.74</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout df8da07339861fc387e7cb479694bee377439909
+git checkout 1a192a5c133f70751a30b58668aa5d7234458989
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

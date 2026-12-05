@@ -29,9 +29,10 @@ See [https://github.com/i2mint/enlace/issues/18](https://github.com/i2mint/enlac
 
 ### Module Attributes
 
-| [`MANIFEST_ERROR_KEY`](#enlace.manifest.MANIFEST_ERROR_KEY)   | `extra` key naming why an on-disk manifest was not used.                                |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`RUNTIME_VERSION_KEY`](#enlace.manifest.RUNTIME_VERSION_KEY)  | `/_meta` key carrying the enlace version the gateway is *running*, added at serve time. |
+| [`MANIFEST_ERROR_KEY`](#enlace.manifest.MANIFEST_ERROR_KEY)   | `extra` key naming why an on-disk manifest was not used.                                              |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`RUNTIME_VERSION_KEY`](#enlace.manifest.RUNTIME_VERSION_KEY)  | `/_meta` key carrying the enlace version the gateway is *running*, added at serve time.               |
+| [`DEPLOY_HEADER_NAMES`](#enlace.manifest.DEPLOY_HEADER_NAMES)  | The identity headers [`DeployHeadersMiddleware`](#enlace.manifest.DeployHeadersMiddleware) writes. |
 
 ### Functions
 
@@ -50,6 +51,10 @@ See [https://github.com/i2mint/enlace/issues/18](https://github.com/i2mint/enlac
 | [`ExternalRef`](#enlace.manifest.ExternalRef)(\*[, sha, version])                   | Identity for an externally-installed dependency (e.g. an editable sibling). |
 | [`SourceRef`](#enlace.manifest.SourceRef)(\*[, sha, ref, dirty, local_path, ...]) | Git identity for a single source tree (app or platform).                    |
 
+### enlace.manifest.DEPLOY_HEADER_NAMES *= frozenset({b'x-deploy-app', b'x-deploy-sha', b'x-deploy-time'})*
+
+The identity headers [`DeployHeadersMiddleware`](#enlace.manifest.DeployHeadersMiddleware) writes.
+
 ### *class* enlace.manifest.DeployHeadersMiddleware(app, , manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
@@ -62,6 +67,13 @@ per-app prefix matches, the platform manifest fills in. Headers are only
 added when the underlying value is present — a stub manifest produces a
 short header set (just `X-Deploy-App`), not bogus SHAs. Values are
 percent-encoded where they are not plain ASCII (see [`header_value()`](#enlace.manifest.header_value)).
+
+A response that already carries one of these three headers is left as it
+is: the identity set is never mixed from two manifests. That lets a second
+instance with only a platform manifest sit outside compose-time plugins
+and name the platform on the responses a plugin answers itself (an auth
+gate’s refusal), while the inner instance names the app only on responses
+that reached it.
 
 ### *class* enlace.manifest.DeployManifest(\*, schema_version=1, app, deployed_at=None, deployer=None, platform=None, app_source=<factory>, platform_source=<factory>, externals=<factory>, enlace_version=None, extra=<factory>)
 

@@ -445,9 +445,11 @@
                         <span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">lifespan</span><span class="p">(</span><span class="n">route</span><span class="o">.</span><span class="n">app</span><span class="p">))</span>
             <span class="k">yield</span> <span class="n">state</span> <span class="ow">or</span> <span class="kc">None</span>
 
+    <span class="n">no_docs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">docs_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">redoc_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">openapi_url</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
     <span class="n">parent</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span>
         <span class="n">title</span><span class="o">=</span><span class="s2">"enlace platform"</span><span class="p">,</span>
         <span class="n">lifespan</span><span class="o">=</span><span class="n">cascade_lifespan</span><span class="p">,</span>
+        <span class="o">**</span><span class="p">({}</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">api_docs</span> <span class="k">else</span> <span class="n">no_docs</span><span class="p">),</span>
     <span class="p">)</span>
 
     <span class="c1"># Per-client rate limits the apps declared ([rate_limit] in app.toml).</span>
@@ -459,12 +461,6 @@
 
     <span class="c1"># CORS on the parent only — sub-apps must NOT add their own CORS</span>
     <span class="n">_add_cors</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">cors_origins</span><span class="p">)</span>
-
-    <span class="c1"># Compose-time plugins (pure ASGI middleware only — no BaseHTTPMiddleware</span>
-    <span class="c1"># in plugins either, please). enlace_auth is the canonical plugin: it</span>
-    <span class="c1"># mounts /auth/*, /_admin/*, store routes, and the auth+csrf middleware.</span>
-    <span class="k">for</span> <span class="n">plug</span> <span class="ow">in</span> <span class="n">plugins</span><span class="p">:</span>
-        <span class="n">plug</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
 
     <span class="c1"># Deploy manifests, read once here. Built before /_apps, whose "last</span>
     <span class="c1"># updated" reads them too (#84).</span>
@@ -499,6 +495,38 @@
     <span class="c1"># rather than from whatever the last GET /_apps left (#87). See</span>
     <span class="c1"># ``refresh_updated_at``.</span>
     <span class="n">parent</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">app_manifest_readers</span> <span class="o">=</span> <span class="n">app_metas</span>
+
+    <span class="c1"># Deploy-identity headers and &lt;meta&gt; tags, registered BEFORE the plugins so</span>
+    <span class="c1"># the plugins wrap them: an app's identity (name, commit, deploy time) goes</span>
+    <span class="c1"># only on responses that passed an auth gate, never on its refusal. Build</span>
+    <span class="c1"># the prefix → manifest map from both the API mount (route_prefix) and the</span>
+    <span class="c1"># frontend mount (/{name}/) so static asset responses also carry them.</span>
+    <span class="n">headers_prefix_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">DeployManifest</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">app_config</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">apps</span><span class="p">:</span>
+        <span class="n">app_meta</span> <span class="o">=</span> <span class="n">app_metas</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">app_config</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">app_meta</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">headers_prefix_map</span><span class="p">[</span><span class="n">app_config</span><span class="o">.</span><span class="n">route_prefix</span><span class="p">]</span> <span class="o">=</span> <span class="n">app_meta</span><span class="o">.</span><span class="n">current</span>
+        <span class="n">headers_prefix_map</span><span class="p">[</span><span class="sa">f</span><span class="s2">"/</span><span class="si">{</span><span class="n">app_config</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">app_meta</span><span class="o">.</span><span class="n">current</span>
+    <span class="c1"># No platform fallback here: the outer instance below names the platform on</span>
+    <span class="c1"># every response that names no app, whether a plugin answered it or not.</span>
+    <span class="n">parent</span><span class="o">.</span><span class="n">add_middleware</span><span class="p">(</span>
+        <span class="n">DeployHeadersMiddleware</span><span class="p">,</span> <span class="n">manifests_by_prefix</span><span class="o">=</span><span class="n">headers_prefix_map</span>
+    <span class="p">)</span>
+    <span class="c1"># The &lt;meta&gt; tags let a browser compare its embedded SHA against /_meta</span>
+    <span class="c1"># (the stale-cache diagnostic). They rewrite the body, so they must sit</span>
+    <span class="c1"># INSIDE the compression middleware (GZip), which is added last.</span>
+    <span class="n">parent</span><span class="o">.</span><span class="n">add_middleware</span><span class="p">(</span>
+        <span class="n">DeployMetaTagMiddleware</span><span class="p">,</span>
+        <span class="n">manifests_by_prefix</span><span class="o">=</span><span class="n">headers_prefix_map</span><span class="p">,</span>
+        <span class="n">platform_manifest</span><span class="o">=</span><span class="n">platform_meta</span><span class="o">.</span><span class="n">current</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Compose-time plugins (pure ASGI middleware only — no BaseHTTPMiddleware</span>
+    <span class="c1"># in plugins either, please). enlace_auth is the canonical plugin: it</span>
+    <span class="c1"># mounts /auth/*, /_admin/*, store routes, and the auth+csrf middleware.</span>
+    <span class="k">for</span> <span class="n">plug</span> <span class="ow">in</span> <span class="n">plugins</span><span class="p">:</span>
+        <span class="n">plug</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
 
     <span class="c1"># JSON listing is always on (cheap, useful for frontends even when the</span>
     <span class="c1"># HTML index_page is disabled).</span>
@@ -640,16 +668,6 @@
             <span class="n">RevalidatingStaticFiles</span><span class="p">(</span><span class="n">directory</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">shared_assets_dir</span><span class="p">)),</span>
         <span class="p">)</span>
 
-    <span class="c1"># Deploy-identity response headers. Build the prefix → manifest map from</span>
-    <span class="c1"># both the API mount (route_prefix) and the frontend mount (/{name}/) so</span>
-    <span class="c1"># static asset responses also carry the headers.</span>
-    <span class="n">headers_prefix_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">DeployManifest</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">app_config</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">apps</span><span class="p">:</span>
-        <span class="n">app_meta</span> <span class="o">=</span> <span class="n">app_metas</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">app_config</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">app_meta</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">continue</span>
-        <span class="n">headers_prefix_map</span><span class="p">[</span><span class="n">app_config</span><span class="o">.</span><span class="n">route_prefix</span><span class="p">]</span> <span class="o">=</span> <span class="n">app_meta</span><span class="o">.</span><span class="n">current</span>
-        <span class="n">headers_prefix_map</span><span class="p">[</span><span class="sa">f</span><span class="s2">"/</span><span class="si">{</span><span class="n">app_config</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">app_meta</span><span class="o">.</span><span class="n">current</span>
     <span class="c1"># Headers the apps declared for their own paths (app.toml [response_headers],</span>
     <span class="c1"># cross_origin_isolated). Outside the plugins, so a gated path's sign-in</span>
     <span class="c1"># response carries them too; only installed when some app declares one.</span>
@@ -657,20 +675,14 @@
 
     <span class="n">add_response_headers</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
 
+    <span class="c1"># The platform's deploy identity on every response that names no app: the</span>
+    <span class="c1"># platform's own routes, and those a plugin answers itself (an auth gate's</span>
+    <span class="c1"># 401/403/redirect), which say which deploy refused them, never which app</span>
+    <span class="c1"># sits behind the gate. A response the inner instance (registered before</span>
+    <span class="c1"># the plugins) named is left alone.</span>
     <span class="n">parent</span><span class="o">.</span><span class="n">add_middleware</span><span class="p">(</span>
         <span class="n">DeployHeadersMiddleware</span><span class="p">,</span>
-        <span class="n">manifests_by_prefix</span><span class="o">=</span><span class="n">headers_prefix_map</span><span class="p">,</span>
-        <span class="n">platform_manifest</span><span class="o">=</span><span class="n">platform_meta</span><span class="o">.</span><span class="n">current</span><span class="p">,</span>
-    <span class="p">)</span>
-
-    <span class="c1"># Inject deploy &lt;meta&gt; tags into HTML responses so a browser can compare</span>
-    <span class="c1"># its embedded SHA against /_meta (the stale-cache diagnostic). It rewrites</span>
-    <span class="c1"># the body, so it must sit INSIDE the compression middleware (GZip): the</span>
-    <span class="c1"># GZip add_middleware call below comes AFTER this one, making GZip outermost</span>
-    <span class="c1"># so it compresses the already-injected HTML.</span>
-    <span class="n">parent</span><span class="o">.</span><span class="n">add_middleware</span><span class="p">(</span>
-        <span class="n">DeployMetaTagMiddleware</span><span class="p">,</span>
-        <span class="n">manifests_by_prefix</span><span class="o">=</span><span class="n">headers_prefix_map</span><span class="p">,</span>
+        <span class="n">manifests_by_prefix</span><span class="o">=</span><span class="p">{},</span>
         <span class="n">platform_manifest</span><span class="o">=</span><span class="n">platform_meta</span><span class="o">.</span><span class="n">current</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -1607,7 +1619,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=752df7f2"></script>
+</div><script src="../../_static/documentation_options.js?v=9d0eb642"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

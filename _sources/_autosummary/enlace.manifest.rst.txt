@@ -10,6 +10,7 @@ enlace.manifest
    
       MANIFEST_ERROR_KEY
       RUNTIME_VERSION_KEY
+      DEPLOY_HEADER_NAMES
    
    .. rubric:: Functions
 
