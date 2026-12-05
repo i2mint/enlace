@@ -22,7 +22,6 @@ enlace.response\_headers
       header_rules_for_app
       merge_headers
       normalize_subpath
-      path_under
       validate_cross_origin_isolated
       validate_response_headers
       validate_subpath_switch

@@ -289,7 +289,10 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.util.is_skippable" title="enlace.util.is_skippable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_skippable</span></code></a>(name)</p></td>
 <td><p>Return True if a directory name should be skipped during discovery.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.util.url_path" title="enlace.util.url_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">url_path</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.util.path_under" title="enlace.util.path_under"><code class="xref py py-obj docutils literal notranslate"><span class="pre">path_under</span></code></a>(prefix, path)</p></td>
+<td><p>Whether <em>path</em> is <em>prefix</em> or below it, by whole segments.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.util.url_path" title="enlace.util.url_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">url_path</span></code></a>(path)</p></td>
 <td><p>Percent-encode an app route or name for use in a URL enlace emits.</p></td>
 </tr>
 </tbody>
@@ -340,6 +343,26 @@
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">is_skippable</span><span class="p">(</span><span class="s2">"my_app"</span><span class="p">)</span>
 <span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.util.path_under">
+<span class="sig-prename descclassname"><span class="pre">enlace.util.</span></span><span class="sig-name descname"><span class="pre">path_under</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/util.html#path_under"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.util.path_under" title="Link to this definition">¶</a></dt>
+<dd><p>Whether <em>path</em> is <em>prefix</em> or below it, by whole segments.</p>
+<p>The one rule for “does this mount / rule / manifest cover this request path”,
+so a change to it (trailing slashes, encoding) lands everywhere at once.
+<em>prefix</em> is taken as given: strip a trailing slash first if it may have one.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">path_under</span><span class="p">(</span><span class="s2">"/a/lab"</span><span class="p">,</span> <span class="s2">"/a/lab/x"</span><span class="p">),</span> <span class="n">path_under</span><span class="p">(</span><span class="s2">"/a/lab"</span><span class="p">,</span> <span class="s2">"/a/labels"</span><span class="p">)</span>
+<span class="go">(True, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">path_under</span><span class="p">(</span><span class="s2">"/a/lab"</span><span class="p">,</span> <span class="s2">"/a/lab"</span><span class="p">)</span>
+<span class="go">True</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -431,6 +454,7 @@ names apps actually use (letters, digits, <code class="docutils literal notransl
 <li><a class="reference internal" href="#enlace.util.derive_display_name"><code class="docutils literal notranslate"><span class="pre">derive_display_name()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.util.derive_route_prefix"><code class="docutils literal notranslate"><span class="pre">derive_route_prefix()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.util.is_skippable"><code class="docutils literal notranslate"><span class="pre">is_skippable()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.util.path_under"><code class="docutils literal notranslate"><span class="pre">path_under()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.util.url_path"><code class="docutils literal notranslate"><span class="pre">url_path()</span></code></a></li>
 </ul>
 </li>
@@ -443,7 +467,7 @@ names apps actually use (letters, digits, <code class="docutils literal notransl
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=b688a988"></script>
+</div><script src="../_static/documentation_options.js?v=bd86cedb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

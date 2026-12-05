@@ -8,6 +8,7 @@ Internal helpers for enlace.
 |----------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | [`derive_route_prefix`](#enlace.util.derive_route_prefix)(dir_name)   | Derive an API route prefix from a directory name.                   |
 | [`is_skippable`](#enlace.util.is_skippable)(name)              | Return True if a directory name should be skipped during discovery. |
+| [`path_under`](#enlace.util.path_under)(prefix, path)        | Whether *path* is *prefix* or below it, by whole segments.          |
 | [`url_path`](#enlace.util.url_path)(path)                  | Percent-encode an app route or name for use in a URL enlace emits.  |
 
 ### enlace.util.derive_display_name(dir_name)
@@ -51,6 +52,24 @@ True
 True
 >>> is_skippable("my_app")
 False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### enlace.util.path_under(prefix, path)
+
+Whether *path* is *prefix* or below it, by whole segments.
+
+The one rule for “does this mount / rule / manifest cover this request path”,
+so a change to it (trailing slashes, encoding) lands everywhere at once.
+*prefix* is taken as given: strip a trailing slash first if it may have one.
+
+```pycon
+>>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
+(True, False)
+>>> path_under("/a/lab", "/a/lab")
+True
 ```
 
 * **Return type:**

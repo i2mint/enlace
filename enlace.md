@@ -1,4 +1,4 @@
-> built 2026-12-05 15:04 UTC from d808d35 (main) · enlace 0.1.79. Details: build_info.json
+> built 2026-12-05 15:08 UTC from 365ccda (main) · enlace 0.1.80. Details: build_info.json
 
 # index.html.md
 
@@ -4802,7 +4802,6 @@ The three-callable middleware is pure ASGI, as every enlace middleware is.
 | [`header_rules_for_app`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.header_rules_for_app)(app)               | The app's headers as `(mount, absolute path prefix, headers)` rules.                                                     |
 | [`merge_headers`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.merge_headers)(\*layers)                 | Merge header dicts, later layers winning, names compared case-insensitively.                                             |
 | [`normalize_subpath`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.normalize_subpath)(key)                  | A sub-path key made canonical: no slash at either end, `""` for the whole app.                                           |
-| [`path_under`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.path_under)(prefix, path)                | Whether *path* is *prefix* or below it, by whole segments.                                                               |
 | [`validate_cross_origin_isolated`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.validate_cross_origin_isolated)(value)   | Check `cross_origin_isolated`: a bool, or a list of sub-paths (normalised).                                              |
 | [`validate_response_headers`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.validate_response_headers)(table)        | Check an app.toml `[response_headers]` table; keys come back normalised.                                                 |
 | [`validate_subpath_switch`](_autosummary/enlace.response_headers.html.md#enlace.response_headers.validate_subpath_switch)(value, \*, key) | Check an app.toml switch that is a bool or a list of sub-paths (normalised).                                             |
@@ -4915,18 +4914,6 @@ A sub-path key made canonical: no slash at either end, `""` for the whole app.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### enlace.response_headers.path_under(prefix, path)
-
-Whether *path* is *prefix* or below it, by whole segments.
-
-```pycon
->>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
-(True, False)
-```
-
-* **Return type:**
-  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### enlace.response_headers.validate_cross_origin_isolated(value)
 
@@ -5339,6 +5326,7 @@ Internal helpers for enlace.
 |----------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | [`derive_route_prefix`](_autosummary/enlace.util.html.md#enlace.util.derive_route_prefix)(dir_name)   | Derive an API route prefix from a directory name.                   |
 | [`is_skippable`](_autosummary/enlace.util.html.md#enlace.util.is_skippable)(name)              | Return True if a directory name should be skipped during discovery. |
+| [`path_under`](_autosummary/enlace.util.html.md#enlace.util.path_under)(prefix, path)        | Whether *path* is *prefix* or below it, by whole segments.          |
 | [`url_path`](_autosummary/enlace.util.html.md#enlace.util.url_path)(path)                  | Percent-encode an app route or name for use in a URL enlace emits.  |
 
 ### enlace.util.derive_display_name(dir_name)
@@ -5387,6 +5375,24 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+### enlace.util.path_under(prefix, path)
+
+Whether *path* is *prefix* or below it, by whole segments.
+
+The one rule for “does this mount / rule / manifest cover this request path”,
+so a change to it (trailing slashes, encoding) lands everywhere at once.
+*prefix* is taken as given: strip a trailing slash first if it may have one.
+
+```pycon
+>>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
+(True, False)
+>>> path_under("/a/lab", "/a/lab")
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### enlace.util.url_path(path)
 
 Percent-encode an app route or name for use in a URL enlace emits.
@@ -5417,18 +5423,16 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:04 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/d808d35043a3bec1b16fecc07e03444b62747dba"><code>d808d35</code></a> on branch <code>main</code>, for **enlace 0.1.79** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:08 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/365ccda47ded8580705025c4cf55d1c026143469"><code>365ccda</code></a> on branch <code>main</code>, for **enlace 0.1.80** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.79) is behind the latest release on PyPI (0.1.80): `pip install enlace` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/d808d35043a3bec1b16fecc07e03444b62747dba"><code>d808d35043a3bec1b16fecc07e03444b62747dba</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/365ccda47ded8580705025c4cf55d1c026143469"><code>365ccda47ded8580705025c4cf55d1c026143469</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5439,9 +5443,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533950475">47533950475</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47534255228">47534255228</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d808d35043a3bec1b16fecc07e03444b62747dba</code> (in the history of the built commit) |
+| Event commit | <code>365ccda47ded8580705025c4cf55d1c026143469</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5466,13 +5470,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.80/">0.1.80</a>, newer than the documented version (0.1.79).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.80/">0.1.80</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout d808d35043a3bec1b16fecc07e03444b62747dba
+git checkout 365ccda47ded8580705025c4cf55d1c026143469
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

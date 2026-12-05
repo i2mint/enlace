@@ -70,7 +70,6 @@ The three-callable middleware is pure ASGI, as every enlace middleware is.
 | [`header_rules_for_app`](#enlace.response_headers.header_rules_for_app)(app)               | The app's headers as `(mount, absolute path prefix, headers)` rules.                                                     |
 | [`merge_headers`](#enlace.response_headers.merge_headers)(\*layers)                 | Merge header dicts, later layers winning, names compared case-insensitively.                                             |
 | [`normalize_subpath`](#enlace.response_headers.normalize_subpath)(key)                  | A sub-path key made canonical: no slash at either end, `""` for the whole app.                                           |
-| [`path_under`](#enlace.response_headers.path_under)(prefix, path)                | Whether *path* is *prefix* or below it, by whole segments.                                                               |
 | [`validate_cross_origin_isolated`](#enlace.response_headers.validate_cross_origin_isolated)(value)   | Check `cross_origin_isolated`: a bool, or a list of sub-paths (normalised).                                              |
 | [`validate_response_headers`](#enlace.response_headers.validate_response_headers)(table)        | Check an app.toml `[response_headers]` table; keys come back normalised.                                                 |
 | [`validate_subpath_switch`](#enlace.response_headers.validate_subpath_switch)(value, \*, key) | Check an app.toml switch that is a bool or a list of sub-paths (normalised).                                             |
@@ -183,18 +182,6 @@ A sub-path key made canonical: no slash at either end, `""` for the whole app.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### enlace.response_headers.path_under(prefix, path)
-
-Whether *path* is *prefix* or below it, by whole segments.
-
-```pycon
->>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
-(True, False)
-```
-
-* **Return type:**
-  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### enlace.response_headers.validate_cross_origin_isolated(value)
 
