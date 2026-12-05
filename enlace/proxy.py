@@ -28,11 +28,16 @@ from urllib.parse import quote, unquote, urlsplit
 
 #: Cookies the platform itself sets on its own origin -- enlace_auth's defaults
 #: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the
-#: social-login ``enlace_oauth_state`` cookie, and the per-app
-#: ``shared_auth_<app>`` cookies). Keep in sync with enlace_auth. They
-#: are credentials for *this* platform and must never reach an upstream that
-#: is not part of it.
-PLATFORM_COOKIE_NAMES = ("enlace_session", "enlace_csrf", "enlace_oauth_state")
+#: social-login ``enlace_oauth_state`` cookie, the self-service sign-up's
+#: ``enlace_signup`` nonce, and the per-app ``shared_auth_<app>`` cookies).
+#: Keep in sync with enlace_auth. They are credentials for *this* platform and
+#: must never reach an upstream that is not part of it, nor be set by one.
+PLATFORM_COOKIE_NAMES = (
+    "enlace_session",
+    "enlace_csrf",
+    "enlace_oauth_state",
+    "enlace_signup",
+)
 PLATFORM_COOKIE_PREFIXES = ("shared_auth_",)
 
 #: Request headers carrying platform credentials, withheld from proxied
