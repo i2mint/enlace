@@ -7,6 +7,9 @@ Safari refuses to play media without them), so this broke media serving on a pla
 that had just moved its video behind a StaticFiles mount.
 """
 
+import asyncio
+import zlib
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -189,3 +192,68 @@ def test_gzip_roundtrip_streaming():
     assert r.headers["content-encoding"] == "gzip"
     assert "content-length" not in r.headers  # unknowable while streaming
     assert r.text == "hello world " * 100
+
+
+# --- streams are never held back (#105) ---------------------------------------
+
+
+async def _run_stream(content_type: bytes, chunks: list[bytes]):
+    """Drive the middleware; return what had been sent after each app chunk."""
+    sent: list[dict] = []
+    seen_after_chunk: list[list[dict]] = []
+
+    async def app(scope, receive, send):
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", content_type)],
+            }
+        )
+        for i, chunk in enumerate(chunks):
+            more = i < len(chunks) - 1
+            await send({"type": "http.response.body", "body": chunk, "more_body": more})
+            seen_after_chunk.append(list(sent))
+            await asyncio.sleep(0)
+
+    async def send(message):
+        sent.append(message)
+
+    async def receive():  # pragma: no cover - never called
+        return {"type": "http.disconnect"}
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/",
+        "headers": [(b"accept-encoding", b"gzip")],
+    }
+    await SelectiveGZipMiddleware(app, minimum_size=10)(scope, receive, send)
+    return sent, seen_after_chunk
+
+
+def _body(messages) -> bytes:
+    return b"".join(
+        m.get("body", b"") for m in messages if m["type"] == "http.response.body"
+    )
+
+
+def test_an_event_stream_is_passed_through_as_sent():
+    events = [b"data: one\n\n" * 20, b"data: two\n\n" * 20]
+    sent, after = asyncio.run(_run_stream(b"text/event-stream", events))
+    start = sent[0]
+    assert (b"content-encoding", b"gzip") not in start["headers"]
+    assert _body(after[0]) == events[0]  # the first event left before the second
+
+
+def test_a_compressed_stream_delivers_each_chunk_when_sent():
+    chunks = [b"line one\n" * 50, b"line two\n" * 50]
+    sent, after = asyncio.run(_run_stream(b"text/plain", chunks))
+    assert (b"content-encoding", b"gzip") in sent[0]["headers"]
+    first = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(_body(after[0]))
+    assert first == chunks[0]
+    assert zlib.decompress(_body(sent), 16 + zlib.MAX_WBITS) == b"".join(chunks)
+
+
+def test_event_stream_is_not_compressible():
+    assert not is_compressible("text/event-stream; charset=utf-8")

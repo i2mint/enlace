@@ -24,8 +24,16 @@ archives are already compressed: gzipping them buys ~1% for the full CPU cost, a
 Starlette compresses *synchronously inside the asyncio loop* — a loop that, in
 enlace, is shared by every app on the platform.
 
+**3. It holds a stream back.** A streamed body went into a ``GzipFile`` that was
+never flushed, so a client got nothing until the stream ended, and a stream that
+never ends (server-sent events) delivered nothing at all (#105). Event streams are
+not compressed (their events are small and must arrive at once, as Starlette also
+decides), and every other streamed chunk is flushed (``Z_SYNC_FLUSH``) as it is
+sent, so a compressed stream still arrives as it is produced.
+
 So: compress text, never compress a ranged exchange, never compress bytes that are
-already compressed. Pure ASGI (enlace forbids ``BaseHTTPMiddleware``).
+already compressed, never hold a stream back. Pure ASGI (enlace forbids
+``BaseHTTPMiddleware``).
 """
 
 from __future__ import annotations
@@ -51,6 +59,9 @@ INCOMPRESSIBLE_TYPES: frozenset[str] = frozenset(
         # Opaque binaries (model weights, archives of unknown kind): little to gain,
         # and gzipping tens of MB blocks the shared event loop.
         "application/octet-stream",
+        # Server-sent events: each event must reach the client when it is sent, and
+        # the stream may never end (#105).
+        "text/event-stream",
     }
 )
 
@@ -180,7 +191,11 @@ class _Responder:
 
         assert self.gzip_file is not None
         self.gzip_file.write(body)
-        if not more_body:
+        if more_body:
+            # Deliver what the app has produced so far: without a flush, zlib keeps
+            # it until the stream ends (#105).
+            self.gzip_file.flush()
+        else:
             self.gzip_file.close()
         message["body"] = self.buffer.getvalue()
         self.buffer.seek(0)
