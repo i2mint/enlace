@@ -174,9 +174,11 @@ def build_backend(
                         await stack.enter_async_context(lifespan(route.app))
             yield state or None
 
+    no_docs = dict(docs_url=None, redoc_url=None, openapi_url=None)
     parent = FastAPI(
         title="enlace platform",
         lifespan=cascade_lifespan,
+        **({} if config.api_docs else no_docs),
     )
 
     # Per-client rate limits the apps declared ([rate_limit] in app.toml).
@@ -188,12 +190,6 @@ def build_backend(
 
     # CORS on the parent only — sub-apps must NOT add their own CORS
     _add_cors(parent, config.cors_origins)
-
-    # Compose-time plugins (pure ASGI middleware only — no BaseHTTPMiddleware
-    # in plugins either, please). enlace_auth is the canonical plugin: it
-    # mounts /auth/*, /_admin/*, store routes, and the auth+csrf middleware.
-    for plug in plugins:
-        plug(parent, config)
 
     # Deploy manifests, read once here. Built before /_apps, whose "last
     # updated" reads them too (#84).
@@ -228,6 +224,38 @@ def build_backend(
     # rather than from whatever the last GET /_apps left (#87). See
     # ``refresh_updated_at``.
     parent.state.app_manifest_readers = app_metas
+
+    # Deploy-identity headers and <meta> tags, registered BEFORE the plugins so
+    # the plugins wrap them: an app's identity (name, commit, deploy time) goes
+    # only on responses that passed an auth gate, never on its refusal. Build
+    # the prefix → manifest map from both the API mount (route_prefix) and the
+    # frontend mount (/{name}/) so static asset responses also carry them.
+    headers_prefix_map: dict[str, Callable[[], DeployManifest]] = {}
+    for app_config in config.apps:
+        app_meta = app_metas.get(app_config.name)
+        if app_meta is None:
+            continue
+        headers_prefix_map[app_config.route_prefix] = app_meta.current
+        headers_prefix_map[f"/{app_config.name}"] = app_meta.current
+    parent.add_middleware(
+        DeployHeadersMiddleware,
+        manifests_by_prefix=headers_prefix_map,
+        platform_manifest=platform_meta.current,
+    )
+    # The <meta> tags let a browser compare its embedded SHA against /_meta
+    # (the stale-cache diagnostic). They rewrite the body, so they must sit
+    # INSIDE the compression middleware (GZip), which is added last.
+    parent.add_middleware(
+        DeployMetaTagMiddleware,
+        manifests_by_prefix=headers_prefix_map,
+        platform_manifest=platform_meta.current,
+    )
+
+    # Compose-time plugins (pure ASGI middleware only — no BaseHTTPMiddleware
+    # in plugins either, please). enlace_auth is the canonical plugin: it
+    # mounts /auth/*, /_admin/*, store routes, and the auth+csrf middleware.
+    for plug in plugins:
+        plug(parent, config)
 
     # JSON listing is always on (cheap, useful for frontends even when the
     # HTML index_page is disabled).
@@ -369,16 +397,6 @@ def build_backend(
             RevalidatingStaticFiles(directory=str(config.shared_assets_dir)),
         )
 
-    # Deploy-identity response headers. Build the prefix → manifest map from
-    # both the API mount (route_prefix) and the frontend mount (/{name}/) so
-    # static asset responses also carry the headers.
-    headers_prefix_map: dict[str, Callable[[], DeployManifest]] = {}
-    for app_config in config.apps:
-        app_meta = app_metas.get(app_config.name)
-        if app_meta is None:
-            continue
-        headers_prefix_map[app_config.route_prefix] = app_meta.current
-        headers_prefix_map[f"/{app_config.name}"] = app_meta.current
     # Headers the apps declared for their own paths (app.toml [response_headers],
     # cross_origin_isolated). Outside the plugins, so a gated path's sign-in
     # response carries them too; only installed when some app declares one.
@@ -386,20 +404,14 @@ def build_backend(
 
     add_response_headers(parent, config)
 
+    # The platform's deploy identity on the responses a plugin answers itself
+    # (an auth gate's 401/403/redirect): they say which deploy refused them,
+    # never which app sits behind the gate. Responses that reached the inner
+    # instance (registered before the plugins) already carry their identity
+    # and are left alone.
     parent.add_middleware(
         DeployHeadersMiddleware,
-        manifests_by_prefix=headers_prefix_map,
-        platform_manifest=platform_meta.current,
-    )
-
-    # Inject deploy <meta> tags into HTML responses so a browser can compare
-    # its embedded SHA against /_meta (the stale-cache diagnostic). It rewrites
-    # the body, so it must sit INSIDE the compression middleware (GZip): the
-    # GZip add_middleware call below comes AFTER this one, making GZip outermost
-    # so it compresses the already-injected HTML.
-    parent.add_middleware(
-        DeployMetaTagMiddleware,
-        manifests_by_prefix=headers_prefix_map,
+        manifests_by_prefix={},
         platform_manifest=platform_meta.current,
     )
 
