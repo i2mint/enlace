@@ -489,11 +489,12 @@ class PlatformConfig(BaseModel):
         description="Serve an auto-generated index page at / listing all apps",
     )
     api_docs: bool = Field(
-        default=True,
+        default=False,
         description=(
             "Serve the platform app's own API docs (``/docs``, ``/redoc``, "
-            "``/openapi.json``). ``false`` turns all three off, for a deployment "
-            "that should not publish its route shapes. Apps' own docs are theirs."
+            "``/openapi.json``). Off by default: the schema lists every mounted "
+            "route (admin ones included) to anonymous visitors. ``true`` serves "
+            "all three, e.g. on a local dev platform. Apps' own docs are theirs."
         ),
     )
     landing_app: Optional[str] = Field(
