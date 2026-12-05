@@ -110,6 +110,8 @@ REDIS_ERROR_POLICIES = ("fallback", "deny", "allow")
 DEFAULT_MAPPING_SWEEP_EVERY = 200
 #: ...examining at most this many keys, so a sweep of a large store stays cheap.
 DEFAULT_MAPPING_SWEEP_LIMIT = 500
+#: What a mapping limiter's ``namespace`` may hold: it becomes part of store keys.
+_NAMESPACE_RE = re.compile(r"[A-Za-z0-9_-]*")
 #: IPv6 clients are grouped by this prefix: one host usually owns a whole /64.
 DEFAULT_IPV6_PREFIX = 64
 #: Connect/read timeout of the Redis limiter: a hung Redis costs at most this long.
@@ -642,8 +644,9 @@ class MappingSlidingWindowLimiter(_AllowMixin):
 
     Give it a store several worker processes share (a file-backed mapping on one
     disk, a ``dol`` store) and the limit holds across all of them, with no server to
-    run; a plain ``dict`` (the default) serves one process. :class:`RedisLimiter` is
-    the drop-in replacement once there is more than one host.
+    run; a plain ``dict`` (the default) serves one process. Across hosts,
+    :class:`RedisLimiter` replaces it (a fixed window, so bursts up to twice the
+    rate at a window boundary).
 
     Built for security budgets (guessing a code, sending mail), so it differs from
     :class:`SlidingWindowLimiter` in two ways. A refused request is still recorded:
@@ -654,19 +657,25 @@ class MappingSlidingWindowLimiter(_AllowMixin):
     the same count: the limit is approximate by a few hits, which suits a rate
     limit, never a hard cap (count attempts with a real counter for that).
 
-    The store maps a hashed key, prefixed with ``namespace`` and the rate (so two
-    limiters with different rates can share one store), to the key's last
-    ``rate.limit`` hit times (wall clock, comparable across processes). Every
-    ``sweep_every`` requests it deletes up to ``sweep_limit`` of its own keys with no
-    hit left in the window. A damaged entry counts as empty and an unwritable store
-    admits, rather than raising.
+    The store maps a hashed key, prefixed with ``namespace`` (letters, digits, ``_``
+    and ``-``) and the rate, so several limiters can share one store, to the key's
+    last ``rate.limit`` hit times (wall clock, comparable across processes). Every
+    ``sweep_every`` requests it deletes stale keys of its own (no hit left in the
+    window), examining ``sweep_limit`` of them per sweep and resuming where the last
+    sweep stopped. It never raises: a damaged entry counts as empty, and a store
+    that cannot be listed or written admits (warned once), rather than turning a
+    rate limit into a 500. ``blocking`` (default: true when a store is given) makes
+    :class:`RateLimitMiddleware` run it off the event loop.
 
     >>> now = [0.0]
     >>> lim = MappingSlidingWindowLimiter(Rate(2, 60), clock=lambda: now[0])
-    >>> [lim.allow("ip:1") for _ in range(3)]
-    [True, True, False]
+    >>> [lim.allow("ip:1") for _ in range(2)]
+    [True, True]
+    >>> now[0] = 30.0
+    >>> lim.acquire("ip:1")  # refused, and recorded: wait until the hit at 0 leaves
+    30.0
     >>> now[0] = 61.0
-    >>> lim.acquire("ip:1")  # the refused hit at 0 counted: one of three is left
+    >>> lim.acquire("ip:1")  # one hit (at 30) left in the window: admitted
     0.0
     """
 
@@ -679,16 +688,23 @@ class MappingSlidingWindowLimiter(_AllowMixin):
         clock: Callable[[], float] = time.time,
         sweep_every: int = DEFAULT_MAPPING_SWEEP_EVERY,
         sweep_limit: int = DEFAULT_MAPPING_SWEEP_LIMIT,
-        blocking: bool = True,
+        blocking: bool | None = None,
     ):
+        if not _NAMESPACE_RE.fullmatch(namespace):
+            raise ValueError(
+                f"namespace may hold only letters, digits, '_' and '-' (it goes "
+                f"into store keys, e.g. file names), got {namespace!r}"
+            )
         self.rate = rate
         self.store = {} if store is None else store
-        self.prefix = f"{namespace}_{rate.limit}_per_{rate.window:g}s_"
-        self.blocking = blocking  # RateLimitMiddleware runs it off the event loop
+        self.prefix = f"{namespace}_{rate.limit}_per_{float(rate.window)!r}s_"
+        self.blocking = store is not None if blocking is None else blocking
         self._clock = clock
         self._sweep_every = sweep_every
         self._sweep_limit = sweep_limit
         self._since_sweep = 0
+        self._sweep_start = 0
+        self._warned = False
         self._lock = threading.Lock()  # one process's threads never interleave
 
     def store_key(self, key: str) -> str:
@@ -702,7 +718,23 @@ class MappingSlidingWindowLimiter(_AllowMixin):
             return []
         if not isinstance(hits, list):
             return []
-        return [h for h in hits if isinstance(h, (int, float))]
+        return [
+            h
+            for h in hits
+            if isinstance(h, (int, float))
+            and not isinstance(h, bool)
+            and math.isfinite(h)
+        ]
+
+    def _warn_once(self, what: str) -> None:
+        if not self._warned:
+            self._warned = True
+            logger.warning(
+                "rate-limit store %s; %s admits while it fails",
+                what,
+                type(self).__name__,
+                exc_info=True,
+            )
 
     def acquire(self, key: str) -> float:
         limit, window = self.rate.limit, self.rate.window
@@ -715,7 +747,7 @@ class MappingSlidingWindowLimiter(_AllowMixin):
             try:
                 self.store[skey] = kept
             except Exception:  # noqa: BLE001 - an unwritable store must not 500
-                logger.debug("rate-limit store unwritable", exc_info=True)
+                self._warn_once("unwritable")
             self._maybe_sweep(now)
         return 0.0 if allowed else kept[0] + window - now
 
@@ -724,10 +756,17 @@ class MappingSlidingWindowLimiter(_AllowMixin):
         if self._since_sweep < self._sweep_every:
             return
         self._since_sweep = 0
-        own = (k for k in list(self.store) if str(k).startswith(self.prefix))
-        for i, skey in enumerate(own):
-            if i >= self._sweep_limit:
-                break
+        try:
+            own = [k for k in list(self.store) if str(k).startswith(self.prefix)]
+        except Exception:  # noqa: BLE001 - an unlistable store skips the sweep
+            self._warn_once("cannot be listed")
+            return
+        if not own:
+            return
+        start = self._sweep_start % len(own)
+        batch = (own[start:] + own[:start])[: self._sweep_limit]
+        self._sweep_start = start + len(batch)
+        for skey in batch:
             hits = self._hits(skey)
             if not hits or now - max(hits) >= self.rate.window:
                 try:

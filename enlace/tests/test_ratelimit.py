@@ -909,6 +909,49 @@ def test_mapping_limiter_survives_a_damaged_or_unwritable_store():
     stuck = MappingSlidingWindowLimiter(Rate(1, 60), ReadOnly(), clock=_Clock())
     assert stuck.allow("k") and stuck.allow("k")  # admits rather than 500s
 
+    class Unlistable(dict):
+        def __iter__(self):
+            raise OSError("cannot list")
+
+    blind = MappingSlidingWindowLimiter(
+        Rate(1, 60), Unlistable(), clock=_Clock(), sweep_every=1
+    )
+    assert blind.allow("k") and not blind.allow("k")  # counts; skips the sweep
+
+    lim.store[lim.store_key("j")] = [float("inf"), True, float("nan"), "x"]
+    assert lim.allow("j")  # junk entries are ignored, never an infinite wait
+
+
+def test_mapping_limiter_sweeps_every_stale_key_over_time():
+    """The sweep resumes where it stopped, so live keys early on never shield
+    stale ones further along."""
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    clock = _Clock()
+    lim = MappingSlidingWindowLimiter(
+        Rate(1, 60), clock=clock, sweep_every=1, sweep_limit=10
+    )
+    for i in range(50):
+        lim.store[lim.store_key(f"stale{i}")] = [0.0]
+    clock.now = 1000.0
+    for _ in range(10):
+        lim.acquire("live")
+    assert list(lim.store) == [lim.store_key("live")]
+
+
+def test_mapping_limiter_refuses_a_namespace_unfit_for_keys():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    with pytest.raises(ValueError, match="namespace"):
+        MappingSlidingWindowLimiter(Rate(1, 60), namespace="../x")
+
+
+def test_mapping_limiter_blocks_only_with_a_store():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    assert MappingSlidingWindowLimiter(Rate(1, 60)).blocking is False
+    assert MappingSlidingWindowLimiter(Rate(1, 60), {}).blocking is True
+
 
 def test_mapping_limiter_plugs_into_the_middleware_seam():
     from enlace.ratelimit import MappingSlidingWindowLimiter
