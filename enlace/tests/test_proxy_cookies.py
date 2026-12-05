@@ -249,6 +249,25 @@ def test_the_social_login_state_cookie_is_a_platform_cookie():
     assert not keep("enlace_oauth_state")
 
 
+def test_the_sign_up_nonce_cookie_is_a_platform_cookie():
+    """#112: an upstream planting ``enlace_signup`` could hijack a sign-up."""
+    seen: dict = {}
+    client = _proxy_answering(
+        [
+            ("set-cookie", "enlace_signup=planted; Path=/auth; HttpOnly"),
+            ("set-cookie", "space_pref=dark"),
+        ],
+        seen,
+    )
+    r = client.get(
+        "/typola/x",
+        headers={"Cookie": "enlace_signup=N; space_pref=light"},
+        follow_redirects=False,
+    )
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark"]
+    assert seen["cookie"] == "space_pref=light"
+
+
 def _proxy_answering(headers: list, seen: dict) -> TestClient:
     """A filtered proxy whose upstream answers with *headers*."""
 
