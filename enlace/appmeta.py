@@ -369,27 +369,39 @@ def _head_icon_path(href: str, *, app_dir: Path, frontend_dir: Path) -> Optional
     return path if path.is_file() else None
 
 
-def _best_head_icon(links, *, app_dir: Path, frontend_dir: Path) -> Optional[Path]:
-    """The largest icon a page declares: SVG first, then by pixel width.
+#: Smallest raster icon the platform can cut every rendition from (the manifest's
+#: 512 px PNG). ``enlace.app_identity.MIN_ICON_PX`` is this value.
+MIN_RASTER_ICON_PX = 512
 
-    The launcher, the home screen and the Android manifest all show the icon
-    far larger than a tab does, so a page's 16px favicon must not win just by
-    being listed first. Width is read from the file (PNG header) when it can
-    be, else from ``sizes``, else 180 for an apple-touch-icon.
+
+def _best_head_icon(links, *, app_dir: Path, frontend_dir: Path) -> Optional[Path]:
+    """The icon a page declares that serves the platform best.
+
+    The platform cuts the favicon, apple-touch (180) and manifest (192, 512) PNGs
+    from the app's icon, which an SVG cannot give it. So the widest raster icon of
+    at least :data:`MIN_RASTER_ICON_PX` wins; failing that, an SVG (or
+    ``sizes="any"``), which still scales for the launcher; failing that, the
+    widest raster. A page's 16px favicon must not win just by being listed
+    first, nor its vector favicon displace its 512px PNG (#119); the page's own
+    ``<link rel="icon">`` stays its tab favicon either way. Width is read from
+    the file (PNG header) when it can be, else from ``sizes``, else 180 for an
+    apple-touch-icon.
     """
-    best, best_score = None, -1
+    raster, raster_px, vector = None, -1, None
     for href, sizes, is_apple in links:
         path = _head_icon_path(href, app_dir=app_dir, frontend_dir=frontend_dir)
         if path is None:
             continue
         if path.suffix.lower() == ".svg" or sizes == "any":
-            score = 1 << 20
-        else:
-            fallback = 180 if is_apple else 1
-            score = _png_width(path) or _declared_width(sizes) or fallback
-        if score > best_score:
-            best, best_score = path, score
-    return best
+            vector = vector or path
+            continue
+        fallback = 180 if is_apple else 1
+        px = _png_width(path) or _declared_width(sizes) or fallback
+        if px > raster_px:
+            raster, raster_px = path, px
+    if raster is not None and raster_px >= MIN_RASTER_ICON_PX:
+        return raster
+    return vector or raster
 
 
 def _png_width(path: Path) -> int:
