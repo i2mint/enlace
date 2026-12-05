@@ -199,6 +199,25 @@ def test_non_html_untouched(tmp_path):
     assert _client([app]).get("/demo/data.json").json() == {"a": 1}
 
 
+def test_an_html_fragment_comes_back_byte_identical(tmp_path):
+    """#110: a fragment a page fetches and inserts has no head to wire."""
+    app = _app(tmp_path)
+    fragment = '<section><h2>Guide</h2><link rel="icon" href="own.png"></section>'
+    (app.frontend_dir / "guide.html").write_text(fragment, encoding="utf-8")
+    r = _client([app]).get("/demo/guide.html")
+    assert r.status_code == 200 and r.text == fragment
+
+
+def test_a_document_with_an_implied_head_gets_the_tags_after_the_doctype(tmp_path):
+    app = _app(tmp_path)
+    (app.frontend_dir / "bare.html").write_text(
+        "<!doctype html><title>bare</title><p>x", encoding="utf-8"
+    )
+    text = _client([app]).get("/demo/bare.html").text
+    assert text.startswith("<!doctype html><link")
+    assert 'rel="manifest"' in text
+
+
 # ---------------------------------------------------------------------------
 # Harvest: hrefs a browser resolves but the harvester used to miss
 # ---------------------------------------------------------------------------
