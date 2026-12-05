@@ -482,8 +482,8 @@ def test_icon_response_has_csp_and_nosniff():
 
 
 def test_file_icon_token_is_stat_based_and_busts(tmp_path):
-    """The file-icon ?v= token comes from stat (no byte read at /_apps) and still
-    busts when the file changes; token_only and full resolve agree."""
+    """The file-icon ?v= token is cached by stat (token_only returns no body) and
+    still busts when the file changes; token_only and full resolve agree."""
     d = tmp_path / "app_x"
     (d / "assets").mkdir(parents=True)
     icon = d / "assets" / "logo.png"
@@ -775,3 +775,31 @@ def test_updated_at_of_a_password_gated_app_is_only_for_its_pass_holders(tmp_pat
 
     setattr(backend.state, SHARED_PASS_STATE_ATTR, broken)
     assert dates(backend, {"shared_auth_gated": "ok"})["gated"] is None
+
+
+def test_file_icon_token_does_not_tell_when_the_file_was_written(tmp_path):
+    """The token is a hash of the bytes: rewriting the same bytes later (a
+    re-deploy) keeps it, so it leaks no deploy time."""
+    import os
+
+    from enlace import appmeta
+
+    d = tmp_path / "app_x"
+    (d / "assets").mkdir(parents=True)
+    icon = d / "assets" / "logo.png"
+    icon.write_bytes(b"same-bytes")
+
+    def token():
+        return appmeta.resolve_icon(
+            "assets/logo.png",
+            app_name="app_x",
+            display_name="X",
+            app_dir=d,
+            token_only=True,
+        ).token
+
+    before = token()
+    os.utime(icon, ns=(1_000_000_000_000_000_000, 1_000_000_000_000_000_000))
+    assert token() == before
+    icon.write_bytes(b"other-bytes")  # new content: busts
+    assert token() != before

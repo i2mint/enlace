@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import hashlib
 import json
 import re
@@ -606,6 +607,17 @@ def _looks_remote(spec: str) -> bool:
     return spec.startswith(("http://", "https://", "//"))
 
 
+@functools.lru_cache(maxsize=1024)
+def _file_digest(path: str, mtime_ns: int, size: int) -> str:
+    """A hash of the file's bytes, read once per ``(path, mtime_ns, size)``.
+
+    The stat triple is only the cache key: it never reaches the token, so a
+    token (sent to anyone who can see the app) does not tell when the file was
+    written, and an identical re-deploy keeps the same token.
+    """
+    return _short_hash(Path(path).read_bytes())
+
+
 def _short_hash(*parts: bytes) -> str:
     hasher = hashlib.sha256()
     for p in parts:
@@ -713,10 +725,12 @@ def _render_file(
     result to stay under the app dir and be a real file with an allowed
     extension.
 
-    The cache token is derived from the file's ``(content_type, mtime, size)``,
-    not its bytes — so ``/_apps`` can compute every app's ``?v=`` from a cheap
-    ``stat`` (``token_only=True``) instead of reading 27 files on every hit,
-    while still busting the cache when a file is edited or replaced in place.
+    The cache token is a hash of the file's content type and bytes, the bytes
+    read once per ``(mtime, size)`` (:func:`_file_digest`), so ``/_apps`` computes
+    every app's ``?v=`` from a cheap ``stat`` (``token_only=True``) on later hits,
+    while still busting the cache when a file is edited or replaced in place. The
+    token is never derived from the mtime: anyone who can see an app gets its
+    icon's token, and it must not tell when the app was last deployed.
     ``ValueError`` is caught alongside ``OSError`` because a NUL byte in the spec
     raises it — that must fall through to the monogram, never 500.
     """
@@ -739,8 +753,7 @@ def _render_file(
         token = _short_hash(
             b"file",
             content_type.encode(),
-            str(st.st_mtime_ns).encode(),
-            str(st.st_size).encode(),
+            _file_digest(str(candidate), st.st_mtime_ns, st.st_size).encode(),
         )
         body = None if token_only else candidate.read_bytes()
     except (OSError, ValueError):
