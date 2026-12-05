@@ -1,0 +1,22 @@
+enlace.identity
+===============
+
+.. automodule:: enlace.identity
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      IDENTITY_STATE_KEYS
+      SHARED_USER_ID
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      identity_from_state
+      normalize_identity
+      user_slug
+      user_slug_from_state
+   

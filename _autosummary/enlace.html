@@ -222,6 +222,7 @@
 <li class="toctree-l3"><a class="reference internal" href="enlace.frontend.html">enlace.frontend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enlace.gzip_selective.html">enlace.gzip_selective</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enlace.html_rewrite.html">enlace.html_rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="enlace.identity.html">enlace.identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enlace.manifest.html">enlace.manifest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enlace.package_page.html">enlace.package_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enlace.proxy.html">enlace.proxy</a></li>
@@ -317,6 +318,12 @@ mounts it, serves it, and optionally gates it behind auth – with zero boilerpl
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.skills_dir" title="enlace.skills_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills_dir</span></code></a>()</p></td>
 <td><p>Return the path to this package's bundled skills directory.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.user_slug" title="enlace.user_slug"><code class="xref py py-obj docutils literal notranslate"><span class="pre">user_slug</span></code></a>(identity)</p></td>
+<td><p>An injective, filesystem-safe directory name for <em>identity</em>: sha256 hex.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.user_slug_from_state" title="enlace.user_slug_from_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">user_slug_from_state</span></code></a>(state)</p></td>
+<td><p><a class="reference internal" href="#enlace.user_slug" title="enlace.user_slug"><code class="xref py py-func docutils literal notranslate"><span class="pre">user_slug()</span></code></a> of the person in <em>state</em>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (anonymous, shared).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.validate_build" title="enlace.validate_build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_build</span></code></a>(app)</p></td>
 <td><p>Return human-readable problems with an app's <code class="docutils literal notranslate"><span class="pre">[build]</span></code> config.</p></td>
@@ -1198,6 +1205,38 @@ CLI arguments override TOML values when provided.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="enlace.user_slug">
+<span class="sig-prename descclassname"><span class="pre">enlace.</span></span><span class="sig-name descname"><span class="pre">user_slug</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">identity</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/identity.html#user_slug"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.user_slug" title="Link to this definition">¶</a></dt>
+<dd><p>An injective, filesystem-safe directory name for <em>identity</em>: sha256 hex.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">user_slug</span><span class="p">(</span><span class="s2">"a@x.com"</span><span class="p">)</span>
+<span class="go">'478abec7430569163161dfea8513b8ce89d05f559456a26e945c66e1fe55a29d'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.user_slug_from_state">
+<span class="sig-prename descclassname"><span class="pre">enlace.</span></span><span class="sig-name descname"><span class="pre">user_slug_from_state</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/identity.html#user_slug_from_state"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.user_slug_from_state" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#enlace.user_slug" title="enlace.user_slug"><code class="xref py py-func docutils literal notranslate"><span class="pre">user_slug()</span></code></a> of the person in <em>state</em>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (anonymous, shared).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">user_slug_from_state</span><span class="p">({</span><span class="s2">"user_email"</span><span class="p">:</span> <span class="s2">"a@x.com"</span><span class="p">})</span> <span class="o">==</span> <span class="n">user_slug</span><span class="p">(</span><span class="s2">"a@x.com"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">user_slug_from_state</span><span class="p">({</span><span class="s2">"user_email"</span><span class="p">:</span> <span class="kc">None</span><span class="p">})</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="enlace.validate_build">
 <span class="sig-prename descclassname"><span class="pre">enlace.</span></span><span class="sig-name descname"><span class="pre">validate_build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">app</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/build.html#validate_build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.validate_build" title="Link to this definition">¶</a></dt>
 <dd><p>Return human-readable problems with an app’s <code class="docutils literal notranslate"><span class="pre">[build]</span></code> config.</p>
@@ -1265,28 +1304,31 @@ present, has a <code class="docutils literal notranslate"><span class="pre">buil
 <tr class="row-odd"><td><p><a class="reference internal" href="enlace.html_rewrite.html#module-enlace.html_rewrite" title="enlace.html_rewrite"><code class="xref py py-obj docutils literal notranslate"><span class="pre">html_rewrite</span></code></a></p></td>
 <td><p>Rewrite HTML response bodies from pure-ASGI middleware.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="enlace.manifest.html#module-enlace.manifest" title="enlace.manifest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">manifest</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="enlace.identity.html#module-enlace.identity" title="enlace.identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">identity</span></code></a></p></td>
+<td><p>Turn the request's identity into a per-user directory name that never collides.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="enlace.manifest.html#module-enlace.manifest" title="enlace.manifest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">manifest</span></code></a></p></td>
 <td><p>Deploy manifest: build-identity for diagnosing &quot;what is actually deployed&quot;.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="enlace.package_page.html#module-enlace.package_page" title="enlace.package_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">package_page</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="enlace.package_page.html#module-enlace.package_page" title="enlace.package_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">package_page</span></code></a></p></td>
 <td><p>Serve an app's page from its Python package: the shell and its <code class="docutils literal notranslate"><span class="pre">/ui/</span></code> assets.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="enlace.proxy.html#module-enlace.proxy" title="enlace.proxy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proxy</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="enlace.proxy.html#module-enlace.proxy" title="enlace.proxy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">proxy</span></code></a></p></td>
 <td><p>Lightweight ASGI reverse proxy for process and external backends.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="enlace.ratelimit.html#module-enlace.ratelimit" title="enlace.ratelimit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ratelimit</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="enlace.ratelimit.html#module-enlace.ratelimit" title="enlace.ratelimit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ratelimit</span></code></a></p></td>
 <td><p>Opt-in, per-app, per-client rate limits for mounted apps.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="enlace.response_headers.html#module-enlace.response_headers" title="enlace.response_headers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">response_headers</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="enlace.response_headers.html#module-enlace.response_headers" title="enlace.response_headers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">response_headers</span></code></a></p></td>
 <td><p>Per-app response headers declared in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>; cross-origin isolation in a line.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="enlace.strategies.html#module-enlace.strategies" title="enlace.strategies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">strategies</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="enlace.strategies.html#module-enlace.strategies" title="enlace.strategies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">strategies</span></code></a></p></td>
 <td><p>Backend-strategy registry and built-in strategies for enlace.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="enlace.supervise.html#module-enlace.supervise" title="enlace.supervise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">supervise</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="enlace.supervise.html#module-enlace.supervise" title="enlace.supervise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">supervise</span></code></a></p></td>
 <td><p>Dev-mode process supervisor for enlace.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="enlace.util.html#module-enlace.util" title="enlace.util"><code class="xref py py-obj docutils literal notranslate"><span class="pre">util</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="enlace.util.html#module-enlace.util" title="enlace.util"><code class="xref py py-obj docutils literal notranslate"><span class="pre">util</span></code></a></p></td>
 <td><p>Internal helpers for enlace.</p></td>
 </tr>
 </tbody>
@@ -1434,6 +1476,8 @@ present, has a <code class="docutils literal notranslate"><span class="pre">buil
 <li><a class="reference internal" href="#enlace.run_build"><code class="docutils literal notranslate"><span class="pre">run_build()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.serve"><code class="docutils literal notranslate"><span class="pre">serve()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.skills_dir"><code class="docutils literal notranslate"><span class="pre">skills_dir()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.user_slug"><code class="docutils literal notranslate"><span class="pre">user_slug()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.user_slug_from_state"><code class="docutils literal notranslate"><span class="pre">user_slug_from_state()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.validate_build"><code class="docutils literal notranslate"><span class="pre">validate_build()</span></code></a></li>
 </ul>
 </li>
@@ -1446,7 +1490,7 @@ present, has a <code class="docutils literal notranslate"><span class="pre">buil
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=bd86cedb"></script>
+</div><script src="../_static/documentation_options.js?v=14c6babd"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

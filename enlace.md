@@ -1,4 +1,4 @@
-> built 2026-12-05 15:08 UTC from 365ccda (main) · enlace 0.1.80. Details: build_info.json
+> built 2026-12-05 15:13 UTC from f7a6fcb (main) · enlace 0.1.81. Details: build_info.json
 
 # index.html.md
 
@@ -343,6 +343,8 @@ app = build_backend(discover_apps(), plugins=[my_plugin])
 Plugins can also be loaded by name from the `ENLACE_PLUGINS` env var (comma-separated). The canonical example is `enlace_auth.plugin`, which adds auth, sessions, the admin dashboard, and per-user stores. Plugins reach apps without coupling: services are injected into the ASGI scope, so apps read `request.state.store` rather than importing anything from enlace. Apps can also condition on the `ENLACE_MANAGED=1` env var (set by `build_backend()`), but never have to.
 
 Some `app.toml` keys are auth policy that enlace validates and carries but does not interpret: `access`, `allowed_users`, `user_store`, and `csrf` (`true`, or a list of sub-paths such as `["edit"]`), which asks the auth plugin to require a CSRF token on the app’s own state-changing requests. `enlace_auth` documents what each one does.
+
+**Per-user directories.** An app that keeps each visitor’s files under its data root must name the directory injectively: readable transforms collide (`a+b@x` and `a-b@x` both become `a-b_at_x` once unsafe characters are replaced), and one account then reads another’s files. The platform’s rule is the sha256 hexdigest of the trimmed, lower-cased email (or user id), `hashlib.sha256(identity.strip().lower().encode()).hexdigest()`, which an app can carry as one line for its standalone mode. `enlace.identity` holds it for migrations, CLIs and auth plugins: `user_slug(identity)`, and `user_slug_from_state(request.state)`, which takes the identity the auth plugin set (`user_email`, else `user_id`) and returns `None` when anonymous or signed in only with a shared password. The format is frozen: existing directories are named by it.
 
 ### Pages from a package
 
@@ -2956,20 +2958,22 @@ mounts it, serves it, and optionally gates it behind auth – with zero boilerpl
 
 ### Functions
 
-| [`analytics_report`](_autosummary/enlace.html.md#enlace.analytics_report)([app, days, config, store])     | Per-app report for the last `days` days: daily series + totals.              |
-|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`build_backend`](_autosummary/enlace.html.md#enlace.build_backend)(config, \*[, plugins, ...])        | Compose all app backends into a single ASGI application.                     |
-| [`create_app`](_autosummary/enlace.html.md#enlace.create_app)()                                     | App factory for Uvicorn's --factory flag.                                    |
-| [`daily_counts`](_autosummary/enlace.html.md#enlace.daily_counts)(store, app, \*[, days, today, ...]) | One merged record per day for the last `days` days, oldest first.            |
-| [`diagnose_app`](_autosummary/enlace.html.md#enlace.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                          |
-| [`discover_apps`](_autosummary/enlace.html.md#enlace.discover_apps)([config, on_import_error])         | High-level discovery: load config, discover apps, check conflicts.           |
-| [`load_manifest`](_autosummary/enlace.html.md#enlace.load_manifest)(app_name, manifest_dir, \*[, ...]) | Load the deploy manifest for one app, or return a minimal stub.              |
-| [`load_platform_manifest`](_autosummary/enlace.html.md#enlace.load_platform_manifest)(manifest_dir, \*[, ...])  | Load the platform-level deploy manifest (or a minimal stub).                 |
-| [`page_shell`](_autosummary/enlace.html.md#enlace.page_shell)(\*, api[, base, title, ...])          | The generic shell: `window.<global_name> = {api, base, title}`, then assets. |
-| [`run_build`](_autosummary/enlace.html.md#enlace.run_build)(app, \*[, extra_env, dry_run, check])  | Run an app's `install` (if any) then `build` commands.                       |
-| [`serve`](_autosummary/enlace.html.md#enlace.serve)(\*[, mode, apps_dir, apps_dirs, ...])      | Start the enlace backend server.                                             |
-| [`skills_dir`](_autosummary/enlace.html.md#enlace.skills_dir)()                                     | Return the path to this package's bundled skills directory.                  |
-| [`validate_build`](_autosummary/enlace.html.md#enlace.validate_build)(app)                              | Return human-readable problems with an app's `[build]` config.               |
+| [`analytics_report`](_autosummary/enlace.html.md#enlace.analytics_report)([app, days, config, store])     | Per-app report for the last `days` days: daily series + totals.                                                       |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`build_backend`](_autosummary/enlace.html.md#enlace.build_backend)(config, \*[, plugins, ...])        | Compose all app backends into a single ASGI application.                                                              |
+| [`create_app`](_autosummary/enlace.html.md#enlace.create_app)()                                     | App factory for Uvicorn's --factory flag.                                                                             |
+| [`daily_counts`](_autosummary/enlace.html.md#enlace.daily_counts)(store, app, \*[, days, today, ...]) | One merged record per day for the last `days` days, oldest first.                                                     |
+| [`diagnose_app`](_autosummary/enlace.html.md#enlace.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                                                                   |
+| [`discover_apps`](_autosummary/enlace.html.md#enlace.discover_apps)([config, on_import_error])         | High-level discovery: load config, discover apps, check conflicts.                                                    |
+| [`load_manifest`](_autosummary/enlace.html.md#enlace.load_manifest)(app_name, manifest_dir, \*[, ...]) | Load the deploy manifest for one app, or return a minimal stub.                                                       |
+| [`load_platform_manifest`](_autosummary/enlace.html.md#enlace.load_platform_manifest)(manifest_dir, \*[, ...])  | Load the platform-level deploy manifest (or a minimal stub).                                                          |
+| [`page_shell`](_autosummary/enlace.html.md#enlace.page_shell)(\*, api[, base, title, ...])          | The generic shell: `window.<global_name> = {api, base, title}`, then assets.                                          |
+| [`run_build`](_autosummary/enlace.html.md#enlace.run_build)(app, \*[, extra_env, dry_run, check])  | Run an app's `install` (if any) then `build` commands.                                                                |
+| [`serve`](_autosummary/enlace.html.md#enlace.serve)(\*[, mode, apps_dir, apps_dirs, ...])      | Start the enlace backend server.                                                                                      |
+| [`skills_dir`](_autosummary/enlace.html.md#enlace.skills_dir)()                                     | Return the path to this package's bundled skills directory.                                                           |
+| [`user_slug`](_autosummary/enlace.html.md#enlace.user_slug)(identity)                              | An injective, filesystem-safe directory name for *identity*: sha256 hex.                                              |
+| [`user_slug_from_state`](_autosummary/enlace.html.md#enlace.user_slug_from_state)(state)                      | [`user_slug()`](_autosummary/enlace.html.md#enlace.user_slug) of the person in *state*, or `None` (anonymous, shared). |
+| [`validate_build`](_autosummary/enlace.html.md#enlace.validate_build)(app)                              | Return human-readable problems with an app's `[build]` config.                                                        |
 
 ### Classes
 
@@ -3627,6 +3631,32 @@ Return the path to this package’s bundled skills directory.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
+### enlace.user_slug(identity)
+
+An injective, filesystem-safe directory name for *identity*: sha256 hex.
+
+```pycon
+>>> user_slug("a@x.com")
+'478abec7430569163161dfea8513b8ce89d05f559456a26e945c66e1fe55a29d'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.user_slug_from_state(state)
+
+[`user_slug()`](_autosummary/enlace.html.md#enlace.user_slug) of the person in *state*, or `None` (anonymous, shared).
+
+```pycon
+>>> user_slug_from_state({"user_email": "a@x.com"}) == user_slug("a@x.com")
+True
+>>> user_slug_from_state({"user_email": None}) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### enlace.validate_build(app)
 
 Return human-readable problems with an app’s `[build]` config.
@@ -3657,6 +3687,7 @@ present, has a `build` command and that its working directory exists.
 | [`frontend`](_autosummary/enlace.frontend.html.md#module-enlace.frontend)                 | SPA-aware static file serving for enlace.                                            |
 | [`gzip_selective`](_autosummary/enlace.gzip_selective.html.md#module-enlace.gzip_selective)     | Compression that knows what it must not compress.                                    |
 | [`html_rewrite`](_autosummary/enlace.html_rewrite.html.md#module-enlace.html_rewrite)         | Rewrite HTML response bodies from pure-ASGI middleware.                              |
+| [`identity`](_autosummary/enlace.identity.html.md#module-enlace.identity)                 | Turn the request's identity into a per-user directory name that never collides.      |
 | [`manifest`](_autosummary/enlace.manifest.html.md#module-enlace.manifest)                 | Deploy manifest: build-identity for diagnosing "what is actually deployed".          |
 | [`package_page`](_autosummary/enlace.package_page.html.md#module-enlace.package_page)         | Serve an app's page from its Python package: the shell and its `/ui/` assets.        |
 | [`proxy`](_autosummary/enlace.proxy.html.md#module-enlace.proxy)                       | Lightweight ASGI reverse proxy for process and external backends.                    |
@@ -3715,6 +3746,130 @@ sent with a corrected `Content-Length`.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/enlace.identity.html.md
+
+# enlace.identity
+
+Turn the request’s identity into a per-user directory name that never collides.
+
+A per-user app keeps each visitor’s files under `<data root>/<slug>/`. The slug
+must be **injective**: two accounts must never share a directory. Readable
+transforms are not (`a+b@x` and `a-b@x` both become `a-b_at_x` once unsafe
+characters are replaced, so one account reads the other’s files). [`user_slug()`](_autosummary/enlace.identity.html.md#enlace.identity.user_slug)
+is the sha256 hexdigest of the trimmed, lower-cased identity: injective in practice,
+filesystem-safe on every OS (64 lower-case hex digits), and nothing readable leaks
+into paths or logs.
+
+**It is an on-disk format.** Directories already named by it hold users’ data, so
+the normalisation and the hash never change: a “better” normalisation (`casefold`,
+NFC) would orphan every existing directory. The input is expected to be canonical
+already (enlace_auth normalises emails before they reach the request state).
+
+**Apps need not import it.** The whole rule is one line an app can carry for its
+standalone mode:
+
+```default
+hashlib.sha256(identity.strip().lower().encode()).hexdigest()
+```
+
+The auth plugin is the place to put it in the request state, beside `user_email`
+(planned for enlace_auth, as `request.state.user_slug`). Import this module in a
+migration, a CLI, or the plugin itself; the functions use only `hashlib`, though
+`import enlace.identity` loads the `enlace` package first.
+
+```pycon
+>>> user_slug("Ann@Example.com") == user_slug(" ann@example.com ")
+True
+>>> user_slug("a+b@x.com") != user_slug("a-b@x.com")
+True
+```
+
+### Module Attributes
+
+| [`IDENTITY_STATE_KEYS`](_autosummary/enlace.identity.html.md#enlace.identity.IDENTITY_STATE_KEYS)   | Request-state keys an auth plugin sets, in the order an identity is taken from: the email when there is one, else the user id.   |
+|------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`SHARED_USER_ID`](_autosummary/enlace.identity.html.md#enlace.identity.SHARED_USER_ID)        | The user id enlace_auth gives every visitor of a shared-password app.                                                            |
+
+### Functions
+
+| [`identity_from_state`](_autosummary/enlace.identity.html.md#enlace.identity.identity_from_state)(state)   | The person in a request's state (`user_email`, else `user_id`), if any.                                               |
+|-------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`normalize_identity`](_autosummary/enlace.identity.html.md#enlace.identity.normalize_identity)(identity) | The form two spellings of one identity share: trimmed and lower-cased.                                                |
+| [`user_slug`](_autosummary/enlace.identity.html.md#enlace.identity.user_slug)(identity)          | An injective, filesystem-safe directory name for *identity*: sha256 hex.                                              |
+| [`user_slug_from_state`](_autosummary/enlace.identity.html.md#enlace.identity.user_slug_from_state)(state)  | [`user_slug()`](_autosummary/enlace.identity.html.md#enlace.identity.user_slug) of the person in *state*, or `None` (anonymous, shared). |
+
+### enlace.identity.IDENTITY_STATE_KEYS *= ('user_email', 'user_id')*
+
+Request-state keys an auth plugin sets, in the order an identity is taken from:
+the email when there is one, else the user id.
+
+### enlace.identity.SHARED_USER_ID *= 'shared'*
+
+The user id enlace_auth gives every visitor of a shared-password app. It names
+a password, not a person, so it gets no per-user directory: everyone who knows
+the password would share it (enlace_auth’s per-user store refuses it too).
+
+### enlace.identity.identity_from_state(state)
+
+The person in a request’s state (`user_email`, else `user_id`), if any.
+
+*state* is `request.state`, an ASGI `scope["state"]` dict, or any object
+or mapping carrying those keys. `None` when the request is anonymous, or
+signed in only with a shared password ([`SHARED_USER_ID`](_autosummary/enlace.identity.html.md#enlace.identity.SHARED_USER_ID)). A value that
+is set but not a string is an auth plugin’s bug, and raises.
+
+```pycon
+>>> identity_from_state({"user_email": None, "user_id": "u1"})
+'u1'
+>>> identity_from_state({"user_email": None, "user_id": "shared"}) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### enlace.identity.normalize_identity(identity)
+
+The form two spellings of one identity share: trimmed and lower-cased.
+
+Frozen: see the module docstring. `str.lower` (not `casefold`) is what
+existing directories were hashed with.
+
+```pycon
+>>> normalize_identity("  Ann@Example.COM ")
+'ann@example.com'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.identity.user_slug(identity)
+
+An injective, filesystem-safe directory name for *identity*: sha256 hex.
+
+```pycon
+>>> user_slug("a@x.com")
+'478abec7430569163161dfea8513b8ce89d05f559456a26e945c66e1fe55a29d'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.identity.user_slug_from_state(state)
+
+[`user_slug()`](_autosummary/enlace.identity.html.md#enlace.identity.user_slug) of the person in *state*, or `None` (anonymous, shared).
+
+```pycon
+>>> user_slug_from_state({"user_email": "a@x.com"}) == user_slug("a@x.com")
+True
+>>> user_slug_from_state({"user_email": None}) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/enlace.manifest.html.md
@@ -5423,16 +5578,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:08 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/365ccda47ded8580705025c4cf55d1c026143469"><code>365ccda</code></a> on branch <code>main</code>, for **enlace 0.1.80** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:13 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2"><code>f7a6fcb</code></a> on branch <code>main</code>, for **enlace 0.1.81** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.81) is behind the latest release on PyPI (0.1.82): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/365ccda47ded8580705025c4cf55d1c026143469"><code>365ccda47ded8580705025c4cf55d1c026143469</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2"><code>f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5443,9 +5600,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47534255228">47534255228</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47534746387">47534746387</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>365ccda47ded8580705025c4cf55d1c026143469</code> (in the history of the built commit) |
+| Event commit | <code>f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5470,13 +5627,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.80/">0.1.80</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.82/">0.1.82</a>, newer than the documented version (0.1.81).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 365ccda47ded8580705025c4cf55d1c026143469
+git checkout f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

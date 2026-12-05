@@ -222,6 +222,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.frontend.html">enlace.frontend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.gzip_selective.html">enlace.gzip_selective</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.html_rewrite.html">enlace.html_rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.identity.html">enlace.identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.manifest.html">enlace.manifest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.package_page.html">enlace.package_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.proxy.html">enlace.proxy</a></li>
@@ -664,6 +665,7 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 </div>
 <p>Plugins can also be loaded by name from the <code class="docutils literal notranslate"><span class="pre">ENLACE_PLUGINS</span></code> env var (comma-separated). The canonical example is <code class="docutils literal notranslate"><span class="pre">enlace_auth.plugin</span></code>, which adds auth, sessions, the admin dashboard, and per-user stores. Plugins reach apps without coupling: services are injected into the ASGI scope, so apps read <code class="docutils literal notranslate"><span class="pre">request.state.store</span></code> rather than importing anything from enlace. Apps can also condition on the <code class="docutils literal notranslate"><span class="pre">ENLACE_MANAGED=1</span></code> env var (set by <code class="docutils literal notranslate"><span class="pre">build_backend()</span></code>), but never have to.</p>
 <p>Some <code class="docutils literal notranslate"><span class="pre">app.toml</span></code> keys are auth policy that enlace validates and carries but does not interpret: <code class="docutils literal notranslate"><span class="pre">access</span></code>, <code class="docutils literal notranslate"><span class="pre">allowed_users</span></code>, <code class="docutils literal notranslate"><span class="pre">user_store</span></code>, and <code class="docutils literal notranslate"><span class="pre">csrf</span></code> (<code class="docutils literal notranslate"><span class="pre">true</span></code>, or a list of sub-paths such as <code class="docutils literal notranslate"><span class="pre">[&quot;edit&quot;]</span></code>), which asks the auth plugin to require a CSRF token on the app’s own state-changing requests. <code class="docutils literal notranslate"><span class="pre">enlace_auth</span></code> documents what each one does.</p>
+<p><strong>Per-user directories.</strong> An app that keeps each visitor’s files under its data root must name the directory injectively: readable transforms collide (<code class="docutils literal notranslate"><span class="pre">a+b&#64;x</span></code> and <code class="docutils literal notranslate"><span class="pre">a-b&#64;x</span></code> both become <code class="docutils literal notranslate"><span class="pre">a-b_at_x</span></code> once unsafe characters are replaced), and one account then reads another’s files. The platform’s rule is the sha256 hexdigest of the trimmed, lower-cased email (or user id), <code class="docutils literal notranslate"><span class="pre">hashlib.sha256(identity.strip().lower().encode()).hexdigest()</span></code>, which an app can carry as one line for its standalone mode. <code class="docutils literal notranslate"><span class="pre">enlace.identity</span></code> holds it for migrations, CLIs and auth plugins: <code class="docutils literal notranslate"><span class="pre">user_slug(identity)</span></code>, and <code class="docutils literal notranslate"><span class="pre">user_slug_from_state(request.state)</span></code>, which takes the identity the auth plugin set (<code class="docutils literal notranslate"><span class="pre">user_email</span></code>, else <code class="docutils literal notranslate"><span class="pre">user_id</span></code>) and returns <code class="docutils literal notranslate"><span class="pre">None</span></code> when anonymous or signed in only with a shared password. The format is frozen: existing directories are named by it.</p>
 </section>
 <section id="pages-from-a-package">
 <h3>Pages from a package<a class="headerlink" href="#pages-from-a-package" title="Link to this heading">¶</a></h3>
@@ -792,7 +794,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 15:08 UTC from <a href="https://github.com/i2mint/enlace/commit/365ccda47ded8580705025c4cf55d1c026143469">365ccda</a> (main) · enlace 0.1.80 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 15:13 UTC from <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2">f7a6fcb</a> (main) · enlace 0.1.81 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -876,7 +878,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=bd86cedb"></script>
+</div><script src="_static/documentation_options.js?v=14c6babd"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

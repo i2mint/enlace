@@ -219,6 +219,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.frontend.html">enlace.frontend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.gzip_selective.html">enlace.gzip_selective</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.html_rewrite.html">enlace.html_rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.identity.html">enlace.identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.manifest.html">enlace.manifest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.package_page.html">enlace.package_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../_autosummary/enlace.proxy.html">enlace.proxy</a></li>
@@ -293,6 +294,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.compose</span><span class="w"> </span><span class="kn">import</span> <span class="n">EnlaceConfigError</span><span class="p">,</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">build_backend</span><span class="p">,</span> <span class="n">create_app</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.diagnose</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiagnosticReport</span><span class="p">,</span> <span class="n">Issue</span><span class="p">,</span> <span class="n">diagnose_app</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.discover</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConventionDiscoverer</span><span class="p">,</span> <span class="n">discover_apps</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enlace.identity</span><span class="w"> </span><span class="kn">import</span> <span class="n">user_slug</span><span class="p">,</span> <span class="n">user_slug_from_state</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.manifest</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MANIFEST_SCHEMA_VERSION</span><span class="p">,</span>
     <span class="n">DeployHeadersMiddleware</span><span class="p">,</span>
@@ -345,6 +347,8 @@
     <span class="s2">"run_build"</span><span class="p">,</span>
     <span class="s2">"serve"</span><span class="p">,</span>
     <span class="s2">"skills_dir"</span><span class="p">,</span>
+    <span class="s2">"user_slug"</span><span class="p">,</span>
+    <span class="s2">"user_slug_from_state"</span><span class="p">,</span>
     <span class="s2">"validate_build"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -383,7 +387,7 @@
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=bd86cedb"></script>
+</div><script src="../_static/documentation_options.js?v=14c6babd"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

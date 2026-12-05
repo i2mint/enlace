@@ -25,6 +25,7 @@
 - [enlace.frontend](_autosummary/enlace.frontend.html.md): SPA-aware static file serving for enlace.
 - [enlace.gzip_selective](_autosummary/enlace.gzip_selective.html.md): Compression that knows what it must not compress.
 - [enlace.html_rewrite](_autosummary/enlace.html_rewrite.html.md): Rewrite HTML response bodies from pure-ASGI middleware.
+- [enlace.identity](_autosummary/enlace.identity.html.md): Turn the request’s identity into a per-user directory name that never collides.
 - [enlace.manifest](_autosummary/enlace.manifest.html.md): Deploy manifest: build-identity for diagnosing “what is actually deployed”.
 - [enlace.package_page](_autosummary/enlace.package_page.html.md): Serve an app’s page from its Python package: the shell and its &#96;/ui/&#96; assets.
 - [enlace.proxy](_autosummary/enlace.proxy.html.md): Lightweight ASGI reverse proxy for process and external backends.
@@ -34,7 +35,7 @@
 - [enlace.supervise](_autosummary/enlace.supervise.html.md): Dev-mode process supervisor for enlace.
 - [enlace.util](_autosummary/enlace.util.html.md): Internal helpers for enlace.
 - [For AI agents](ai-agents.html.md): &#96;enlace&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 15:08 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 15:13 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
 
 ## Optional
 

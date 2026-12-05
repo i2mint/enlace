@@ -7,20 +7,22 @@ mounts it, serves it, and optionally gates it behind auth – with zero boilerpl
 
 ### Functions
 
-| [`analytics_report`](#enlace.analytics_report)([app, days, config, store])     | Per-app report for the last `days` days: daily series + totals.              |
-|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`build_backend`](#enlace.build_backend)(config, \*[, plugins, ...])        | Compose all app backends into a single ASGI application.                     |
-| [`create_app`](#enlace.create_app)()                                     | App factory for Uvicorn's --factory flag.                                    |
-| [`daily_counts`](#enlace.daily_counts)(store, app, \*[, days, today, ...]) | One merged record per day for the last `days` days, oldest first.            |
-| [`diagnose_app`](#enlace.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                          |
-| [`discover_apps`](#enlace.discover_apps)([config, on_import_error])         | High-level discovery: load config, discover apps, check conflicts.           |
-| [`load_manifest`](#enlace.load_manifest)(app_name, manifest_dir, \*[, ...]) | Load the deploy manifest for one app, or return a minimal stub.              |
-| [`load_platform_manifest`](#enlace.load_platform_manifest)(manifest_dir, \*[, ...])  | Load the platform-level deploy manifest (or a minimal stub).                 |
-| [`page_shell`](#enlace.page_shell)(\*, api[, base, title, ...])          | The generic shell: `window.<global_name> = {api, base, title}`, then assets. |
-| [`run_build`](#enlace.run_build)(app, \*[, extra_env, dry_run, check])  | Run an app's `install` (if any) then `build` commands.                       |
-| [`serve`](#enlace.serve)(\*[, mode, apps_dir, apps_dirs, ...])      | Start the enlace backend server.                                             |
-| [`skills_dir`](#enlace.skills_dir)()                                     | Return the path to this package's bundled skills directory.                  |
-| [`validate_build`](#enlace.validate_build)(app)                              | Return human-readable problems with an app's `[build]` config.               |
+| [`analytics_report`](#enlace.analytics_report)([app, days, config, store])     | Per-app report for the last `days` days: daily series + totals.                                                       |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`build_backend`](#enlace.build_backend)(config, \*[, plugins, ...])        | Compose all app backends into a single ASGI application.                                                              |
+| [`create_app`](#enlace.create_app)()                                     | App factory for Uvicorn's --factory flag.                                                                             |
+| [`daily_counts`](#enlace.daily_counts)(store, app, \*[, days, today, ...]) | One merged record per day for the last `days` days, oldest first.                                                     |
+| [`diagnose_app`](#enlace.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                                                                   |
+| [`discover_apps`](#enlace.discover_apps)([config, on_import_error])         | High-level discovery: load config, discover apps, check conflicts.                                                    |
+| [`load_manifest`](#enlace.load_manifest)(app_name, manifest_dir, \*[, ...]) | Load the deploy manifest for one app, or return a minimal stub.                                                       |
+| [`load_platform_manifest`](#enlace.load_platform_manifest)(manifest_dir, \*[, ...])  | Load the platform-level deploy manifest (or a minimal stub).                                                          |
+| [`page_shell`](#enlace.page_shell)(\*, api[, base, title, ...])          | The generic shell: `window.<global_name> = {api, base, title}`, then assets.                                          |
+| [`run_build`](#enlace.run_build)(app, \*[, extra_env, dry_run, check])  | Run an app's `install` (if any) then `build` commands.                                                                |
+| [`serve`](#enlace.serve)(\*[, mode, apps_dir, apps_dirs, ...])      | Start the enlace backend server.                                                                                      |
+| [`skills_dir`](#enlace.skills_dir)()                                     | Return the path to this package's bundled skills directory.                                                           |
+| [`user_slug`](#enlace.user_slug)(identity)                              | An injective, filesystem-safe directory name for *identity*: sha256 hex.                                              |
+| [`user_slug_from_state`](#enlace.user_slug_from_state)(state)                      | [`user_slug()`](#enlace.user_slug) of the person in *state*, or `None` (anonymous, shared). |
+| [`validate_build`](#enlace.validate_build)(app)                              | Return human-readable problems with an app's `[build]` config.                                                        |
 
 ### Classes
 
@@ -678,6 +680,32 @@ Return the path to this package’s bundled skills directory.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
+### enlace.user_slug(identity)
+
+An injective, filesystem-safe directory name for *identity*: sha256 hex.
+
+```pycon
+>>> user_slug("a@x.com")
+'478abec7430569163161dfea8513b8ce89d05f559456a26e945c66e1fe55a29d'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.user_slug_from_state(state)
+
+[`user_slug()`](#enlace.user_slug) of the person in *state*, or `None` (anonymous, shared).
+
+```pycon
+>>> user_slug_from_state({"user_email": "a@x.com"}) == user_slug("a@x.com")
+True
+>>> user_slug_from_state({"user_email": None}) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### enlace.validate_build(app)
 
 Return human-readable problems with an app’s `[build]` config.
@@ -708,6 +736,7 @@ present, has a `build` command and that its working directory exists.
 | [`frontend`](enlace.frontend.html.md#module-enlace.frontend)                 | SPA-aware static file serving for enlace.                                            |
 | [`gzip_selective`](enlace.gzip_selective.html.md#module-enlace.gzip_selective)     | Compression that knows what it must not compress.                                    |
 | [`html_rewrite`](enlace.html_rewrite.html.md#module-enlace.html_rewrite)         | Rewrite HTML response bodies from pure-ASGI middleware.                              |
+| [`identity`](enlace.identity.html.md#module-enlace.identity)                 | Turn the request's identity into a per-user directory name that never collides.      |
 | [`manifest`](enlace.manifest.html.md#module-enlace.manifest)                 | Deploy manifest: build-identity for diagnosing "what is actually deployed".          |
 | [`package_page`](enlace.package_page.html.md#module-enlace.package_page)         | Serve an app's page from its Python package: the shell and its `/ui/` assets.        |
 | [`proxy`](enlace.proxy.html.md#module-enlace.proxy)                       | Lightweight ASGI reverse proxy for process and external backends.                    |

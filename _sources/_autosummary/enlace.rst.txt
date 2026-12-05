@@ -20,6 +20,8 @@
       run_build
       serve
       skills_dir
+      user_slug
+      user_slug_from_state
       validate_build
    
    .. rubric:: Classes
@@ -74,6 +76,7 @@
    frontend
    gzip_selective
    html_rewrite
+   identity
    manifest
    package_page
    proxy

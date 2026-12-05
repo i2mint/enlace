@@ -218,6 +218,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.frontend.html">enlace.frontend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.gzip_selective.html">enlace.gzip_selective</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.html_rewrite.html">enlace.html_rewrite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.identity.html">enlace.identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.manifest.html">enlace.manifest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.package_page.html">enlace.package_page</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.proxy.html">enlace.proxy</a></li>
@@ -683,8 +684,6 @@
           <li><a href="_autosummary/enlace.doctor.html#module-enlace.doctor">module</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     enlace.frontend
 
@@ -692,6 +691,8 @@
           <li><a href="_autosummary/enlace.frontend.html#module-enlace.frontend">module</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     enlace.gzip_selective
 
@@ -704,6 +705,13 @@
 
         <ul>
           <li><a href="_autosummary/enlace.html_rewrite.html#module-enlace.html_rewrite">module</a>
+</li>
+        </ul></li>
+        <li>
+    enlace.identity
+
+        <ul>
+          <li><a href="_autosummary/enlace.identity.html#module-enlace.identity">module</a>
 </li>
         </ul></li>
         <li>
@@ -924,7 +932,11 @@
 </li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.RateLimitRule.id">id (enlace.ratelimit.RateLimitRule property)</a>
 </li>
+        <li><a href="_autosummary/enlace.identity.html#enlace.identity.identity_from_state">identity_from_state() (in module enlace.identity)</a>
+</li>
         <li><a href="_autosummary/enlace.app_identity.html#enlace.app_identity.identity_gaps">identity_gaps() (in module enlace.app_identity)</a>
+</li>
+        <li><a href="_autosummary/enlace.identity.html#enlace.identity.IDENTITY_STATE_KEYS">IDENTITY_STATE_KEYS (in module enlace.identity)</a>
 </li>
         <li><a href="_autosummary/enlace.gzip_selective.html#enlace.gzip_selective.INCOMPRESSIBLE_PREFIXES">INCOMPRESSIBLE_PREFIXES (in module enlace.gzip_selective)</a>
 </li>
@@ -936,14 +948,14 @@
 </li>
         <li><a href="_autosummary/enlace.gzip_selective.html#enlace.gzip_selective.is_compressible">is_compressible() (in module enlace.gzip_selective)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/enlace.diagnose.html#enlace.diagnose.DiagnosticReport.is_enlaceable">is_enlaceable (enlace.diagnose.DiagnosticReport property)</a>
 
         <ul>
           <li><a href="_autosummary/enlace.html#enlace.DiagnosticReport.is_enlaceable">(enlace.DiagnosticReport property)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/enlace.frontend.html#enlace.frontend.is_html_path">is_html_path() (in module enlace.frontend)</a>
 </li>
         <li><a href="_autosummary/enlace.analytics.html#enlace.analytics.is_page_request">is_page_request() (in module enlace.analytics)</a>
@@ -1182,6 +1194,8 @@
 </li>
           <li><a href="_autosummary/enlace.html_rewrite.html#module-enlace.html_rewrite">enlace.html_rewrite</a>
 </li>
+          <li><a href="_autosummary/enlace.identity.html#module-enlace.identity">enlace.identity</a>
+</li>
           <li><a href="_autosummary/enlace.manifest.html#module-enlace.manifest">enlace.manifest</a>
 </li>
           <li><a href="_autosummary/enlace.package_page.html#module-enlace.package_page">enlace.package_page</a>
@@ -1207,6 +1221,8 @@
   <h2>N</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/enlace.identity.html#enlace.identity.normalize_identity">normalize_identity() (in module enlace.identity)</a>
+</li>
         <li><a href="_autosummary/enlace.analytics.html#enlace.analytics.normalize_path">normalize_path() (in module enlace.analytics)</a>
 
         <ul>
@@ -1403,6 +1419,8 @@
 </li>
         <li><a href="_autosummary/enlace.access.html#enlace.access.SHARED_PASS_STATE_ATTR">SHARED_PASS_STATE_ATTR (in module enlace.access)</a>
 </li>
+        <li><a href="_autosummary/enlace.identity.html#enlace.identity.SHARED_USER_ID">SHARED_USER_ID (in module enlace.identity)</a>
+</li>
         <li><a href="_autosummary/enlace.package_page.html#enlace.package_page.PackagePage.shell_app">shell_app() (enlace.package_page.PackagePage method)</a>
 </li>
         <li><a href="_autosummary/enlace.package_page.html#enlace.package_page.ShellApp">ShellApp (class in enlace.package_page)</a>
@@ -1479,12 +1497,24 @@
           <li><a href="_autosummary/enlace.html#enlace.PlatformConfig.unknown_tables">(enlace.PlatformConfig property)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/enlace.base.html#enlace.base.unknown_toml_tables">unknown_toml_tables() (in module enlace.base)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="_autosummary/enlace.util.html#enlace.util.url_path">url_path() (in module enlace.util)</a>
 </li>
+        <li><a href="_autosummary/enlace.html#enlace.user_slug">user_slug() (in module enlace)</a>
+
+        <ul>
+          <li><a href="_autosummary/enlace.identity.html#enlace.identity.user_slug">(in module enlace.identity)</a>
+</li>
+        </ul></li>
+        <li><a href="_autosummary/enlace.html#enlace.user_slug_from_state">user_slug_from_state() (in module enlace)</a>
+
+        <ul>
+          <li><a href="_autosummary/enlace.identity.html#enlace.identity.user_slug_from_state">(in module enlace.identity)</a>
+</li>
+        </ul></li>
     </ul></td>
   </tr></table>
 </section>
@@ -1571,7 +1601,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=bd86cedb"></script>
+</div><script src="_static/documentation_options.js?v=14c6babd"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
