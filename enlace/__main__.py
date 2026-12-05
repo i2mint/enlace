@@ -228,6 +228,9 @@ def check(
     warnings: list[str] = [f"platform.toml: {m}" for m in config.unknown_tables]
     for app in config.apps:
         warnings.extend(validate_build(app))
+    from enlace.doctor import check_app_dir_names
+
+    warnings.extend(c.detail for c in check_app_dir_names(config))
     from enlace.app_icons import home_screen_gaps
 
     warnings.extend(

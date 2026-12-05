@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Callable, Iterable, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -153,6 +154,33 @@ def _check_app_imports(config: PlatformConfig) -> list[Check]:
                 },
             )
         )
+    return out
+
+
+def check_app_dir_names(config: PlatformConfig) -> list[Check]:
+    """A source dir named like an importable module: its apps cannot load (WARN).
+
+    One check per source dir (the top-level package enlace imports apps under),
+    naming the asgi apps imported from it.
+    """
+    from enlace.diagnose import shadowed_module, shadowing_warning
+
+    apps_by_dir: dict = {}
+    for app in config.apps:
+        if app.mode == "asgi" and app.entry_module_path and app.source_dir:
+            apps_by_dir.setdefault(app.source_dir, []).append(app.name)
+    out: list[Check] = []
+    for directory, names in apps_by_dir.items():
+        origin = shadowed_module(directory)
+        if origin is not None:
+            out.append(
+                Check(
+                    f"import_root:{Path(directory).name}",
+                    WARN,
+                    shadowing_warning(directory, names, origin=origin),
+                    extra={"module_origin": origin, "apps": sorted(names)},
+                )
+            )
     return out
 
 
@@ -489,6 +517,7 @@ def run_doctor(
     report.checks.extend(_check_app_imports(config))
     report.checks.extend(_check_frontend_dirs(config))
     report.checks.extend(_check_data_mounts(config))
+    report.checks.extend(check_app_dir_names(config))
     report.checks.extend(_check_unknown_tables(config))
     report.checks.extend(_check_app_identity(config))
     for fn in extra_static_checks:
