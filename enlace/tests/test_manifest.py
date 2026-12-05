@@ -745,6 +745,10 @@ def test_a_same_tick_same_size_rewrite_is_not_missed(single_app_dir, manifest_di
     )
     client = TestClient(build_backend(config))
     path = manifest_dir / "foo.json"
+    # Date the first write now, not before build_backend (which can take longer
+    # than the young-file window on a slow runner): the scenario is a rewrite
+    # in the same tick as the first read.
+    os.utime(path)
     first = path.stat()
     assert client.get("/api/foo/_meta").json()["app_source"]["sha"] == "aaaaaaa"
 
