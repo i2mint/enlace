@@ -72,7 +72,7 @@ def test_multi_chunk_body_reaches_the_upstream_intact_and_in_pieces():
 
 
 def _drive(proxy, messages, headers):
-    """Run the proxy at the ASGI level with a scripted ``receive``; return (sent, error)."""
+    """Run the proxy at the ASGI level with a scripted ``receive``: (sent, error)."""
     import asyncio
 
     queue = list(messages)
