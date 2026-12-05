@@ -1,4 +1,4 @@
-> built 2026-12-05 14:57 UTC from 740873c (main) · enlace 0.1.78. Details: build_info.json
+> built 2026-12-05 15:04 UTC from d808d35 (main) · enlace 0.1.79. Details: build_info.json
 
 # index.html.md
 
@@ -245,7 +245,7 @@ cors_origins = ["*"]                # default: any origin, never with credential
                                     # or list origins ("https://host[:port]") that may
                                     # send credentials (then only those get CORS);
                                     # [] = no CORS. "*" can't be mixed; "null" refused.
-api_docs = true                     # the platform's /docs, /redoc, /openapi.json; false turns them off
+api_docs = false                    # the platform's /docs, /redoc, /openapi.json (off by default; true serves them)
 
 [conventions]
 entry_points = ["server.py", "app.py", "main.py"]
@@ -1684,7 +1684,7 @@ Meta-conventions controlling how apps are discovered.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
+### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -3345,7 +3345,7 @@ boot does.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
+### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -5417,16 +5417,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 14:57 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299"><code>740873c</code></a> on branch <code>main</code>, for **enlace 0.1.78** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:04 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/d808d35043a3bec1b16fecc07e03444b62747dba"><code>d808d35</code></a> on branch <code>main</code>, for **enlace 0.1.79** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.79) is behind the latest release on PyPI (0.1.80): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299"><code>740873cd449fa4cb5b9529be34ce17208e83e299</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/d808d35043a3bec1b16fecc07e03444b62747dba"><code>d808d35043a3bec1b16fecc07e03444b62747dba</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5437,9 +5439,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533298152">47533298152</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533950475">47533950475</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>740873cd449fa4cb5b9529be34ce17208e83e299</code> (in the history of the built commit) |
+| Event commit | <code>d808d35043a3bec1b16fecc07e03444b62747dba</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5464,13 +5466,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.78/">0.1.78</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.80/">0.1.80</a>, newer than the documented version (0.1.79).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 740873cd449fa4cb5b9529be34ce17208e83e299
+git checkout d808d35043a3bec1b16fecc07e03444b62747dba
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

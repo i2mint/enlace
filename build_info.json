@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T14:57:51Z",
+  "built_at": "2026-12-05T15:04:58Z",
   "package": {
     "name": "enlace",
-    "version": "0.1.78",
+    "version": "0.1.79",
     "display_name": "enlace",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "740873cd449fa4cb5b9529be34ce17208e83e299",
-    "short_commit": "740873c",
+    "commit": "d808d35043a3bec1b16fecc07e03444b62747dba",
+    "short_commit": "d808d35",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/enlace",
-    "commit_url": "https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299",
+    "commit_url": "https://github.com/i2mint/enlace/commit/d808d35043a3bec1b16fecc07e03444b62747dba",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/enlace",
-    "sha": "740873cd449fa4cb5b9529be34ce17208e83e299",
+    "sha": "d808d35043a3bec1b16fecc07e03444b62747dba",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47533298152",
-    "run_url": "https://github.com/i2mint/enlace/actions/runs/47533298152",
+    "run_id": "47533950475",
+    "run_url": "https://github.com/i2mint/enlace/actions/runs/47533950475",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.78",
-    "relation": "same",
+    "latest": "0.1.80",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout 740873cd449fa4cb5b9529be34ce17208e83e299\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout d808d35043a3bec1b16fecc07e03444b62747dba\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.1.79) is behind the latest release on PyPI (0.1.80): `pip install enlace` gives newer code than these docs describe."
+    ]
   }
 }

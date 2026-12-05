@@ -241,7 +241,7 @@ cors_origins = ["*"]                # default: any origin, never with credential
                                     # or list origins ("https://host[:port]") that may
                                     # send credentials (then only those get CORS);
                                     # [] = no CORS. "*" can't be mixed; "null" refused.
-api_docs = true                     # the platform's /docs, /redoc, /openapi.json; false turns them off
+api_docs = false                    # the platform's /docs, /redoc, /openapi.json (off by default; true serves them)
 
 [conventions]
 entry_points = ["server.py", "app.py", "main.py"]
