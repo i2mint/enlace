@@ -1,4 +1,4 @@
-> built 2026-12-05 15:13 UTC from f7a6fcb (main) · enlace 0.1.81. Details: build_info.json
+> built 2026-12-05 15:15 UTC from b6c59c2 (main) · enlace 0.1.82. Details: build_info.json
 
 # index.html.md
 
@@ -424,7 +424,7 @@ trusted_proxies = ["127.0.0.1", "::1"]
 
 Without `trusted_proxies`, the ASGI peer address is used as is: behind a proxy that is the proxy’s own address (unless the server already resolves forwarded headers), so every client would share one bucket. Paths are normalised before matching, a `GET` rule also covers `HEAD`, CORS preflights are never counted, and a websocket handshake over the limit is closed with code 1008. Buckets live in memory per process, so N workers allow up to N times the declared rate: it bounds abuse rather than enforcing an exact quota. `enlace.ratelimit.RateLimitMiddleware(make_limiter=...)` is the seam for a shared limiter: `make_limiter=lambda rate: RedisLimiter(client, rate)` (with the `enlace[redis]` extra) gives one count across every worker and host, each rule keeping its own count.
 
-The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them.
+The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `MappingSlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them. `MappingSlidingWindowLimiter(rate, store)` keeps its sliding window in any `MutableMapping`, so worker processes sharing a file store on one host share one count with no server to run (a refused request still counts, which suits security budgets such as code guessing); `RedisLimiter` is its replacement across hosts.
 
 ### Request-body cap
 
@@ -4497,8 +4497,10 @@ shares the proxy’s address, and one abusive client exhausts everyone’s bucke
 beyond the standard library, so other services use them directly (`heed`’s
 public ingest endpoint does): [`client_address()`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.client_address) + [`bucket_key()`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.bucket_key) say
 who the client is, and any [`Limiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.Limiter) – [`TokenBucketLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.TokenBucketLimiter),
-[`SlidingWindowLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.SlidingWindowLimiter), or [`RedisLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RedisLimiter) (one count shared by every
-worker and host; needs the `[redis]` extra) – says whether it may proceed. To
+[`SlidingWindowLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.SlidingWindowLimiter), [`MappingSlidingWindowLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.MappingSlidingWindowLimiter) (one count
+shared by every worker that shares its `MutableMapping`, e.g. a file store on one
+host, no server needed), or [`RedisLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RedisLimiter) (one count shared by every worker
+and host; needs the `[redis]` extra) – says whether it may proceed. To
 share enlace’s own limits across workers, pass the Redis one to the seam:
 
 ```default
@@ -4518,6 +4520,8 @@ client), so one shared client never mixes two rules’ counts.
 | [`DEFAULT_MIN_SWEEP_SECONDS`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_MIN_SWEEP_SECONDS)    | A full in-memory limiter looks for idle keys at most this often, so a flood of new keys cannot make every request pay for a sweep.                         |
 | [`DEFAULT_SWEEP_BATCH`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_SWEEP_BATCH)          | a sweep of a full limiter is a slice of its keys (oldest first) rather than all `max_keys`, so it cannot stall the event loop.                             |
 | [`REDIS_ERROR_POLICIES`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.REDIS_ERROR_POLICIES)         | ask its `fallback`, or refuse (`"deny"`, fail closed) or admit (`"allow"`, fail open) every request.                                                       |
+| [`DEFAULT_MAPPING_SWEEP_EVERY`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY)  | The mapping limiter sweeps its stale keys once every this many requests...                                                                                 |
+| [`DEFAULT_MAPPING_SWEEP_LIMIT`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT)  | ...examining at most this many keys, so a sweep of a large store stays cheap.                                                                              |
 | [`DEFAULT_IPV6_PREFIX`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_IPV6_PREFIX)          | one host usually owns a whole /64.                                                                                                                         |
 | [`DEFAULT_REDIS_SOCKET_TIMEOUT`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_REDIS_SOCKET_TIMEOUT) | a hung Redis costs at most this long.                                                                                                                      |
 | [`DEFAULT_REDIS_RETRY_SECONDS`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.DEFAULT_REDIS_RETRY_SECONDS)  | After a Redis error, the Redis limiter uses its fallback this long before retrying, so an outage costs one timeout per this interval, not one per request. |
@@ -4540,6 +4544,7 @@ client), so one shared client never mixes two rules’ counts.
 
 | [`Limiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.Limiter)(\*args, \*\*kwargs)                      | Take one request for `key`: 0 if allowed, else seconds until it would be.                                   |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`MappingSlidingWindowLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.MappingSlidingWindowLimiter)(rate[, store, ...])  | Sliding window in any `MutableMapping`: one count per store, not per process.                               |
 | [`Rate`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.Rate)(limit, window)                              | `limit` requests per `window` seconds (`limit >= 1`, `window > 0`).                                         |
 | [`RateLimitMiddleware`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RateLimitMiddleware)(app, \*, rules[, ...])       | Pure ASGI middleware enforcing [`RateLimitRule`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RateLimitRule) s per client. |
 | [`RateLimitRule`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RateLimitRule)(app, method, path, rate, spec)     | One declared limit: requests matching `method` + `path` share `rate`.                                       |
@@ -4553,6 +4558,14 @@ one host usually owns a whole /64.
 
 * **Type:**
   IPv6 clients are grouped by this prefix
+
+### enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY *= 200*
+
+The mapping limiter sweeps its stale keys once every this many requests…
+
+### enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT *= 500*
+
+…examining at most this many keys, so a sweep of a large store stays cheap.
 
 ### enlace.ratelimit.DEFAULT_MAX_KEYS *= 100000*
 
@@ -4589,6 +4602,57 @@ a sweep of a full limiter is a slice of its keys
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Take one request for `key`: 0 if allowed, else seconds until it would be.
+
+### *class* enlace.ratelimit.MappingSlidingWindowLimiter(rate, store=None, \*, namespace='', clock=<built-in function time>, sweep_every=200, sweep_limit=500, blocking=None)
+
+Bases: `_AllowMixin`
+
+Sliding window in any `MutableMapping`: one count per store, not per process.
+
+Give it a store several worker processes share (a file-backed mapping on one
+disk, a `dol` store) and the limit holds across all of them, with no server to
+run; a plain `dict` (the default) serves one process. Across hosts,
+[`RedisLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RedisLimiter) replaces it (a fixed window, so bursts up to twice the
+rate at a window boundary).
+
+Built for security budgets (guessing a code, sending mail), so it differs from
+[`SlidingWindowLimiter`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.SlidingWindowLimiter) in two ways. A refused request is still recorded:
+a client that keeps hammering stays refused instead of getting one more through
+each time an old hit ages out, and the wait returned is until the window holds
+fewer than `rate.limit` of its hits. And with a store shared between
+processes the read-modify-write is not atomic, so concurrent requests can see
+the same count: the limit is approximate by a few hits, which suits a rate
+limit, never a hard cap (count attempts with a real counter for that).
+
+The store maps a hashed key, prefixed with `namespace` (letters, digits, `_`
+and `-`) and the rate, so several limiters can share one store, to the key’s
+last `rate.limit` hit times (wall clock, comparable across processes). Every
+`sweep_every` requests it deletes stale keys of its own (no hit left in the
+window), examining `sweep_limit` of them per sweep and resuming where the last
+sweep stopped. It never raises: a damaged entry counts as empty, and a store
+that cannot be listed or written admits (warned once), rather than turning a
+rate limit into a 500. `blocking` (default: true when a store is given) makes
+[`RateLimitMiddleware`](_autosummary/enlace.ratelimit.html.md#enlace.ratelimit.RateLimitMiddleware) run it off the event loop.
+
+```pycon
+>>> now = [0.0]
+>>> lim = MappingSlidingWindowLimiter(Rate(2, 60), clock=lambda: now[0])
+>>> [lim.allow("ip:1") for _ in range(2)]
+[True, True]
+>>> now[0] = 30.0
+>>> lim.acquire("ip:1")  # refused, and recorded: wait until the hit at 0 leaves
+30.0
+>>> now[0] = 61.0
+>>> lim.acquire("ip:1")  # one hit (at 30) left in the window: admitted
+0.0
+```
+
+#### store_key(key)
+
+Where *key*’s hits live: hashed, so no address ends up in a file name.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### enlace.ratelimit.OVERFLOW_POLICIES *= ('evict', 'deny')*
 
@@ -5578,18 +5642,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:13 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2"><code>f7a6fcb</code></a> on branch <code>main</code>, for **enlace 0.1.81** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:15 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b"><code>b6c59c2</code></a> on branch <code>main</code>, for **enlace 0.1.82** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.81) is behind the latest release on PyPI (0.1.82): `pip install enlace` gives newer code than these docs describe.
+- The documented version (0.1.82) is behind the latest release on PyPI (0.1.83): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2"><code>f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b"><code>b6c59c2a93006c7da52008ecd6f57f3e119bad3b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5600,9 +5664,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47534746387">47534746387</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47535003332">47535003332</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2</code> (in the history of the built commit) |
+| Event commit | <code>b6c59c2a93006c7da52008ecd6f57f3e119bad3b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5627,13 +5691,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.82/">0.1.82</a>, newer than the documented version (0.1.81).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.83/">0.1.83</a>, newer than the documented version (0.1.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2
+git checkout b6c59c2a93006c7da52008ecd6f57f3e119bad3b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

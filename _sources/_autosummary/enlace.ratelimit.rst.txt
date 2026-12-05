@@ -14,6 +14,8 @@ enlace.ratelimit
       DEFAULT_MIN_SWEEP_SECONDS
       DEFAULT_SWEEP_BATCH
       REDIS_ERROR_POLICIES
+      DEFAULT_MAPPING_SWEEP_EVERY
+      DEFAULT_MAPPING_SWEEP_LIMIT
       DEFAULT_IPV6_PREFIX
       DEFAULT_REDIS_SOCKET_TIMEOUT
       DEFAULT_REDIS_RETRY_SECONDS
@@ -38,6 +40,7 @@ enlace.ratelimit
    .. autosummary::
    
       Limiter
+      MappingSlidingWindowLimiter
       Rate
       RateLimitMiddleware
       RateLimitRule

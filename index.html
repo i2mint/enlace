@@ -729,7 +729,7 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 </pre></div>
 </div>
 <p>Without <code class="docutils literal notranslate"><span class="pre">trusted_proxies</span></code>, the ASGI peer address is used as is: behind a proxy that is the proxy’s own address (unless the server already resolves forwarded headers), so every client would share one bucket. Paths are normalised before matching, a <code class="docutils literal notranslate"><span class="pre">GET</span></code> rule also covers <code class="docutils literal notranslate"><span class="pre">HEAD</span></code>, CORS preflights are never counted, and a websocket handshake over the limit is closed with code 1008. Buckets live in memory per process, so N workers allow up to N times the declared rate: it bounds abuse rather than enforcing an exact quota. <code class="docutils literal notranslate"><span class="pre">enlace.ratelimit.RateLimitMiddleware(make_limiter=...)</span></code> is the seam for a shared limiter: <code class="docutils literal notranslate"><span class="pre">make_limiter=lambda</span> <span class="pre">rate:</span> <span class="pre">RedisLimiter(client,</span> <span class="pre">rate)</span></code> (with the <code class="docutils literal notranslate"><span class="pre">enlace[redis]</span></code> extra) gives one count across every worker and host, each rule keeping its own count.</p>
-<p>The client-address and limiter pieces (<code class="docutils literal notranslate"><span class="pre">client_address</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket_key</span></code>, <code class="docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">RedisLimiter</span></code>) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them.</p>
+<p>The client-address and limiter pieces (<code class="docutils literal notranslate"><span class="pre">client_address</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket_key</span></code>, <code class="docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">RedisLimiter</span></code>) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them. <code class="docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter(rate,</span> <span class="pre">store)</span></code> keeps its sliding window in any <code class="docutils literal notranslate"><span class="pre">MutableMapping</span></code>, so worker processes sharing a file store on one host share one count with no server to run (a refused request still counts, which suits security budgets such as code guessing); <code class="docutils literal notranslate"><span class="pre">RedisLimiter</span></code> is its replacement across hosts.</p>
 </section>
 <section id="request-body-cap">
 <h3>Request-body cap<a class="headerlink" href="#request-body-cap" title="Link to this heading">¶</a></h3>
@@ -794,7 +794,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 15:13 UTC from <a href="https://github.com/i2mint/enlace/commit/f7a6fcbe1fb8aaf99c27d16ebc1d95904d1ca2f2">f7a6fcb</a> (main) · enlace 0.1.81 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 15:15 UTC from <a href="https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b">b6c59c2</a> (main) · enlace 0.1.82 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -878,7 +878,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=14c6babd"></script>
+</div><script src="_static/documentation_options.js?v=34772056"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

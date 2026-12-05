@@ -317,8 +317,10 @@ shares the proxy’s address, and one abusive client exhausts everyone’s bucke
 beyond the standard library, so other services use them directly (<code class="docutils literal notranslate"><span class="pre">heed</span></code>’s
 public ingest endpoint does): <a class="reference internal" href="#enlace.ratelimit.client_address" title="enlace.ratelimit.client_address"><code class="xref py py-func docutils literal notranslate"><span class="pre">client_address()</span></code></a> + <a class="reference internal" href="#enlace.ratelimit.bucket_key" title="enlace.ratelimit.bucket_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">bucket_key()</span></code></a> say
 who the client is, and any <a class="reference internal" href="#enlace.ratelimit.Limiter" title="enlace.ratelimit.Limiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">Limiter</span></code></a> – <a class="reference internal" href="#enlace.ratelimit.TokenBucketLimiter" title="enlace.ratelimit.TokenBucketLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code></a>,
-<a class="reference internal" href="#enlace.ratelimit.SlidingWindowLimiter" title="enlace.ratelimit.SlidingWindowLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code></a>, or <a class="reference internal" href="#enlace.ratelimit.RedisLimiter" title="enlace.ratelimit.RedisLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisLimiter</span></code></a> (one count shared by every
-worker and host; needs the <code class="docutils literal notranslate"><span class="pre">[redis]</span></code> extra) – says whether it may proceed. To
+<a class="reference internal" href="#enlace.ratelimit.SlidingWindowLimiter" title="enlace.ratelimit.SlidingWindowLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code></a>, <a class="reference internal" href="#enlace.ratelimit.MappingSlidingWindowLimiter" title="enlace.ratelimit.MappingSlidingWindowLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter</span></code></a> (one count
+shared by every worker that shares its <code class="docutils literal notranslate"><span class="pre">MutableMapping</span></code>, e.g. a file store on one
+host, no server needed), or <a class="reference internal" href="#enlace.ratelimit.RedisLimiter" title="enlace.ratelimit.RedisLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisLimiter</span></code></a> (one count shared by every worker
+and host; needs the <code class="docutils literal notranslate"><span class="pre">[redis]</span></code> extra) – says whether it may proceed. To
 share enlace’s own limits across workers, pass the Redis one to the seam:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">RateLimitMiddleware</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">rules</span><span class="o">=</span><span class="n">rules</span><span class="p">,</span> <span class="n">make_limiter</span><span class="o">=</span><span class="k">lambda</span> <span class="n">rate</span><span class="p">:</span> <span class="n">RedisLimiter</span><span class="p">(</span>
     <span class="n">client</span><span class="p">,</span> <span class="n">rate</span><span class="p">))</span>
@@ -347,6 +349,12 @@ client), so one shared client never mixes two rules’ counts.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.REDIS_ERROR_POLICIES" title="enlace.ratelimit.REDIS_ERROR_POLICIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REDIS_ERROR_POLICIES</span></code></a></p></td>
 <td><p>ask its <code class="docutils literal notranslate"><span class="pre">fallback</span></code>, or refuse (<code class="docutils literal notranslate"><span class="pre">&quot;deny&quot;</span></code>, fail closed) or admit (<code class="docutils literal notranslate"><span class="pre">&quot;allow&quot;</span></code>, fail open) every request.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY" title="enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAPPING_SWEEP_EVERY</span></code></a></p></td>
+<td><p>The mapping limiter sweeps its stale keys once every this many requests...</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT" title="enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAPPING_SWEEP_LIMIT</span></code></a></p></td>
+<td><p>...examining at most this many keys, so a sweep of a large store stays cheap.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.DEFAULT_IPV6_PREFIX" title="enlace.ratelimit.DEFAULT_IPV6_PREFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_IPV6_PREFIX</span></code></a></p></td>
 <td><p>one host usually owns a whole /64.</p></td>
@@ -404,22 +412,25 @@ client), so one shared client never mixes two rules’ counts.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.Limiter" title="enlace.ratelimit.Limiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Limiter</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Take one request for <code class="docutils literal notranslate"><span class="pre">key</span></code>: 0 if allowed, else seconds until it would be.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.Rate" title="enlace.ratelimit.Rate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rate</span></code></a>(limit, window)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.MappingSlidingWindowLimiter" title="enlace.ratelimit.MappingSlidingWindowLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter</span></code></a>(rate[, store, ...])</p></td>
+<td><p>Sliding window in any <code class="docutils literal notranslate"><span class="pre">MutableMapping</span></code>: one count per store, not per process.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.Rate" title="enlace.ratelimit.Rate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rate</span></code></a>(limit, window)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">limit</span></code> requests per <code class="docutils literal notranslate"><span class="pre">window</span></code> seconds (<code class="docutils literal notranslate"><span class="pre">limit</span> <span class="pre">&gt;=</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">window</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.RateLimitMiddleware" title="enlace.ratelimit.RateLimitMiddleware"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RateLimitMiddleware</span></code></a>(app, *, rules[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.RateLimitMiddleware" title="enlace.ratelimit.RateLimitMiddleware"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RateLimitMiddleware</span></code></a>(app, *, rules[, ...])</p></td>
 <td><p>Pure ASGI middleware enforcing <a class="reference internal" href="#enlace.ratelimit.RateLimitRule" title="enlace.ratelimit.RateLimitRule"><code class="xref py py-class docutils literal notranslate"><span class="pre">RateLimitRule</span></code></a> s per client.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.RateLimitRule" title="enlace.ratelimit.RateLimitRule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RateLimitRule</span></code></a>(app, method, path, rate, spec)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.RateLimitRule" title="enlace.ratelimit.RateLimitRule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RateLimitRule</span></code></a>(app, method, path, rate, spec)</p></td>
 <td><p>One declared limit: requests matching <code class="docutils literal notranslate"><span class="pre">method</span></code> + <code class="docutils literal notranslate"><span class="pre">path</span></code> share <code class="docutils literal notranslate"><span class="pre">rate</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.RedisLimiter" title="enlace.ratelimit.RedisLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RedisLimiter</span></code></a>(client, rate, *[, namespace, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.RedisLimiter" title="enlace.ratelimit.RedisLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RedisLimiter</span></code></a>(client, rate, *[, namespace, ...])</p></td>
 <td><p>Fixed window in Redis: one count per key per window, shared by every worker.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.SlidingWindowLimiter" title="enlace.ratelimit.SlidingWindowLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code></a>(rate, *[, max_keys, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.SlidingWindowLimiter" title="enlace.ratelimit.SlidingWindowLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code></a>(rate, *[, max_keys, ...])</p></td>
 <td><p>In-memory sliding window: at most <code class="docutils literal notranslate"><span class="pre">rate.limit</span></code> requests in any <code class="docutils literal notranslate"><span class="pre">window</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.ratelimit.TokenBucketLimiter" title="enlace.ratelimit.TokenBucketLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code></a>(rate, *[, max_keys, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.ratelimit.TokenBucketLimiter" title="enlace.ratelimit.TokenBucketLimiter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code></a>(rate, *[, max_keys, ...])</p></td>
 <td><p>In-memory token buckets, one per key, bounded in number (LRU eviction).</p></td>
 </tr>
 </tbody>
@@ -434,6 +445,18 @@ client), so one shared client never mixes two rules’ counts.</p>
 <dd class="field-odd"><p>IPv6 clients are grouped by this prefix</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY">
+<span class="sig-prename descclassname"><span class="pre">enlace.ratelimit.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAPPING_SWEEP_EVERY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">200</span></span><a class="headerlink" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY" title="Link to this definition">¶</a></dt>
+<dd><p>The mapping limiter sweeps its stale keys once every this many requests…</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT">
+<span class="sig-prename descclassname"><span class="pre">enlace.ratelimit.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAPPING_SWEEP_LIMIT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">500</span></span><a class="headerlink" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT" title="Link to this definition">¶</a></dt>
+<dd><p>…examining at most this many keys, so a sweep of a large store stays cheap.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -485,6 +508,60 @@ so an outage costs one timeout per this interval, not one per request.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.ratelimit.</span></span><span class="sig-name descname"><span class="pre">Limiter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/ratelimit.html#Limiter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.ratelimit.Limiter" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
 <p>Take one request for <code class="docutils literal notranslate"><span class="pre">key</span></code>: 0 if allowed, else seconds until it would be.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="enlace.ratelimit.MappingSlidingWindowLimiter">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.ratelimit.</span></span><span class="sig-name descname"><span class="pre">MappingSlidingWindowLimiter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">namespace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">time&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sweep_every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sweep_limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">500</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">blocking</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/ratelimit.html#MappingSlidingWindowLimiter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.ratelimit.MappingSlidingWindowLimiter" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">_AllowMixin</span></code></p>
+<p>Sliding window in any <code class="docutils literal notranslate"><span class="pre">MutableMapping</span></code>: one count per store, not per process.</p>
+<p>Give it a store several worker processes share (a file-backed mapping on one
+disk, a <code class="docutils literal notranslate"><span class="pre">dol</span></code> store) and the limit holds across all of them, with no server to
+run; a plain <code class="docutils literal notranslate"><span class="pre">dict</span></code> (the default) serves one process. Across hosts,
+<a class="reference internal" href="#enlace.ratelimit.RedisLimiter" title="enlace.ratelimit.RedisLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisLimiter</span></code></a> replaces it (a fixed window, so bursts up to twice the
+rate at a window boundary).</p>
+<p>Built for security budgets (guessing a code, sending mail), so it differs from
+<a class="reference internal" href="#enlace.ratelimit.SlidingWindowLimiter" title="enlace.ratelimit.SlidingWindowLimiter"><code class="xref py py-class docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code></a> in two ways. A refused request is still recorded:
+a client that keeps hammering stays refused instead of getting one more through
+each time an old hit ages out, and the wait returned is until the window holds
+fewer than <code class="docutils literal notranslate"><span class="pre">rate.limit</span></code> of its hits. And with a store shared between
+processes the read-modify-write is not atomic, so concurrent requests can see
+the same count: the limit is approximate by a few hits, which suits a rate
+limit, never a hard cap (count attempts with a real counter for that).</p>
+<p>The store maps a hashed key, prefixed with <code class="docutils literal notranslate"><span class="pre">namespace</span></code> (letters, digits, <code class="docutils literal notranslate"><span class="pre">_</span></code>
+and <code class="docutils literal notranslate"><span class="pre">-</span></code>) and the rate, so several limiters can share one store, to the key’s
+last <code class="docutils literal notranslate"><span class="pre">rate.limit</span></code> hit times (wall clock, comparable across processes). Every
+<code class="docutils literal notranslate"><span class="pre">sweep_every</span></code> requests it deletes stale keys of its own (no hit left in the
+window), examining <code class="docutils literal notranslate"><span class="pre">sweep_limit</span></code> of them per sweep and resuming where the last
+sweep stopped. It never raises: a damaged entry counts as empty, and a store
+that cannot be listed or written admits (warned once), rather than turning a
+rate limit into a 500. <code class="docutils literal notranslate"><span class="pre">blocking</span></code> (default: true when a store is given) makes
+<a class="reference internal" href="#enlace.ratelimit.RateLimitMiddleware" title="enlace.ratelimit.RateLimitMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">RateLimitMiddleware</span></code></a> run it off the event loop.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">now</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lim</span> <span class="o">=</span> <span class="n">MappingSlidingWindowLimiter</span><span class="p">(</span><span class="n">Rate</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">60</span><span class="p">),</span> <span class="n">clock</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">now</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">lim</span><span class="o">.</span><span class="n">allow</span><span class="p">(</span><span class="s2">"ip:1"</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">)]</span>
+<span class="go">[True, True]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">now</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">30.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lim</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span><span class="s2">"ip:1"</span><span class="p">)</span>  <span class="c1"># refused, and recorded: wait until the hit at 0 leaves</span>
+<span class="go">30.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">now</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">61.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lim</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span><span class="s2">"ip:1"</span><span class="p">)</span>  <span class="c1"># one hit (at 30) left in the window: admitted</span>
+<span class="go">0.0</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="enlace.ratelimit.MappingSlidingWindowLimiter.store_key">
+<span class="sig-name descname"><span class="pre">store_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/ratelimit.html#MappingSlidingWindowLimiter.store_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.ratelimit.MappingSlidingWindowLimiter.store_key" title="Link to this definition">¶</a></dt>
+<dd><p>Where <em>key</em>’s hits live: hashed, so no address ends up in a file name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -893,12 +970,18 @@ dropped first, then <code class="docutils literal notranslate"><span class="pre"
             <ul>
 <li><a class="reference internal" href="#">enlace.ratelimit</a><ul>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_IPV6_PREFIX"><code class="docutils literal notranslate"><span class="pre">DEFAULT_IPV6_PREFIX</span></code></a></li>
+<li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_EVERY"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAPPING_SWEEP_EVERY</span></code></a></li>
+<li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MAPPING_SWEEP_LIMIT"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAPPING_SWEEP_LIMIT</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MAX_KEYS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_KEYS</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_MIN_SWEEP_SECONDS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MIN_SWEEP_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_REDIS_RETRY_SECONDS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_REDIS_RETRY_SECONDS</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_REDIS_SOCKET_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">DEFAULT_REDIS_SOCKET_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.DEFAULT_SWEEP_BATCH"><code class="docutils literal notranslate"><span class="pre">DEFAULT_SWEEP_BATCH</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.Limiter"><code class="docutils literal notranslate"><span class="pre">Limiter</span></code></a></li>
+<li><a class="reference internal" href="#enlace.ratelimit.MappingSlidingWindowLimiter"><code class="docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter</span></code></a><ul>
+<li><a class="reference internal" href="#enlace.ratelimit.MappingSlidingWindowLimiter.store_key"><code class="docutils literal notranslate"><span class="pre">MappingSlidingWindowLimiter.store_key()</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#enlace.ratelimit.OVERFLOW_POLICIES"><code class="docutils literal notranslate"><span class="pre">OVERFLOW_POLICIES</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.RATE_UNITS"><code class="docutils literal notranslate"><span class="pre">RATE_UNITS</span></code></a></li>
 <li><a class="reference internal" href="#enlace.ratelimit.REDIS_ERROR_POLICIES"><code class="docutils literal notranslate"><span class="pre">REDIS_ERROR_POLICIES</span></code></a></li>
@@ -938,7 +1021,7 @@ dropped first, then <code class="docutils literal notranslate"><span class="pre"
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=14c6babd"></script>
+</div><script src="../_static/documentation_options.js?v=34772056"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
