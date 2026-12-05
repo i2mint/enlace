@@ -212,7 +212,8 @@ class AppImportError(BaseModel):
 class AppHttpConfig(BaseModel):
     """An app's ``[http]`` table in ``app.toml``: how enlace treats its requests.
 
-    Strict: a misspelt key fails discovery rather than being ignored.
+    Strict: a misspelt key or a non-integer value fails discovery rather than
+    being ignored or coerced.
 
     >>> AppHttpConfig(max_body_bytes=50_000_000).max_body_bytes
     50000000
@@ -223,6 +224,7 @@ class AppHttpConfig(BaseModel):
     max_body_bytes: Optional[int] = Field(
         default=None,
         ge=0,
+        strict=True,
         description=(
             "Largest request body the app accepts, in bytes; a larger one gets "
             "413 before the app reads it. Unset: the platform's "
@@ -605,6 +607,7 @@ class PlatformConfig(BaseModel):
     max_body_bytes: int = Field(
         default=DEFAULT_MAX_BODY_BYTES,
         ge=0,
+        strict=True,
         description=(
             "Largest request body any app accepts, in bytes, unless its app.toml "
             "``[http] max_body_bytes`` says otherwise; a larger one gets 413 "

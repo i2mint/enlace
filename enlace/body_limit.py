@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_BODY_BYTES = 1_048_576
 
 
-class BodyTooLarge(Exception):
+class _BodyTooLarge(Exception):
     """Raised from ``receive`` when the body read so far exceeds the cap."""
 
     def __init__(self, limit: int):
@@ -57,12 +57,12 @@ class BodyTooLarge(Exception):
         self.limit = limit
 
 
-def declared_length(scope: Scope):
+def _declared_length(scope: Scope) -> Optional[int]:
     """The request's ``Content-Length`` as an int, or ``None`` if absent or invalid.
 
-    >>> declared_length({"headers": [(b"content-length", b"12")]})
+    >>> _declared_length({"headers": [(b"content-length", b"12")]})
     12
-    >>> declared_length({"headers": [(b"content-length", b"x")]}) is None
+    >>> _declared_length({"headers": [(b"content-length", b"x")]}) is None
     True
     """
     for name, value in scope.get("headers", ()):
@@ -74,7 +74,7 @@ def declared_length(scope: Scope):
     return None
 
 
-async def send_too_large(send: Send, limit: int) -> None:
+async def _send_too_large(send: Send, limit: int) -> None:
     """Answer ``413`` naming the cap, closing the connection (the body is unread)."""
     body = json.dumps(
         {"detail": f"Request body too large: at most {limit} bytes are accepted."}
@@ -140,12 +140,12 @@ class BodyLimitMiddleware:
         if not limit:
             await self.app(scope, receive, send)
             return
-        declared = declared_length(scope)
+        declared = _declared_length(scope)
         if declared is not None and declared > limit:
             logger.info(
                 "413 for %s: Content-Length %d > %d", scope["path"], declared, limit
             )
-            await send_too_large(send, limit)
+            await _send_too_large(send, limit)
             return
 
         received = 0
@@ -155,13 +155,13 @@ class BodyLimitMiddleware:
         async def limited_receive() -> Message:
             nonlocal received, exceeded
             if exceeded:
-                raise BodyTooLarge(limit)
+                raise _BodyTooLarge(limit)
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > limit:
                     exceeded = True
-                    raise BodyTooLarge(limit)
+                    raise _BodyTooLarge(limit)
             return message
 
         async def guarded_send(message: Message) -> None:
@@ -179,27 +179,41 @@ class BodyLimitMiddleware:
                 raise
         if exceeded and not started:
             logger.info("413 for %s: streamed body > %d", scope["path"], limit)
-            await send_too_large(send, limit)
+            await _send_too_large(send, limit)
         elif exceeded:
-            raise BodyTooLarge(limit)  # mid-response: let the server cut the connection
+            raise _BodyTooLarge(
+                limit
+            )  # mid-response: let the server cut the connection
 
 
-def body_limits_for_apps(apps) -> dict[str, int]:
-    """Mount -> cap for every app that declares ``[http] max_body_bytes``."""
-    return {
-        mount: app.http.max_body_bytes
-        for app in apps
-        if app.http.max_body_bytes is not None
-        for mount in app_mounts(app)
-    }
+def body_limits_for_apps(apps, *, default: int) -> dict[str, int]:
+    """Mount -> cap for every app: its ``[http] max_body_bytes``, else *default*.
+
+    Every app's mounts are listed, declared or not, so the longest mount decides
+    the cap of a path: an app at ``/api`` never lifts the cap of another app's
+    ``/api/plain``. An app routed at the site root is warned about: its cap
+    applies under ``/{name}`` only.
+    """
+    limits: dict[str, int] = {}
+    for app in apps:
+        cap = app.http.max_body_bytes
+        if cap is not None and (app.route_prefix or "").rstrip("/") == "":
+            logger.warning(
+                "app %r declares [http] max_body_bytes but its route is the site "
+                "root; the cap applies under /%s only, never to the whole site",
+                app.name,
+                app.name,
+            )
+        for mount in app_mounts(app):
+            limits[mount] = default if cap is None else cap
+    return limits
 
 
 def add_body_limit(parent, config) -> bool:
     """Install :class:`BodyLimitMiddleware` on *parent* unless no cap applies at all."""
-    limits = body_limits_for_apps(config.apps)
-    if not config.max_body_bytes and not any(limits.values()):
+    default = config.max_body_bytes
+    limits = body_limits_for_apps(config.apps, default=default)
+    if not default and not any(limits.values()):
         return False
-    parent.add_middleware(
-        BodyLimitMiddleware, default=config.max_body_bytes, limits=limits
-    )
+    parent.add_middleware(BodyLimitMiddleware, default=default, limits=limits)
     return True

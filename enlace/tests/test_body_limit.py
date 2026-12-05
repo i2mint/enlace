@@ -240,6 +240,17 @@ def test_the_longest_mount_wins_by_whole_segments():
 # --- config --------------------------------------------------------------------
 
 
+def test_a_shorter_mount_never_sets_a_longer_ones_cap(tmp_path):
+    """An app at /api (its page mount) lifting its cap leaves /api/plain capped."""
+    apps = tmp_path / "apps"
+    _app(apps, "plain")
+    _app(apps, "api", "[http]\nmax_body_bytes = 0\n")
+    client = TestClient(build_backend(discover_apps(PlatformConfig(apps_dir=apps))))
+    body = b"x" * (MiB + 1)
+    assert client.post("/api/plain/echo", content=body).status_code == 413
+    assert client.post("/api/api/echo", content=body).status_code == 200
+
+
 def test_limits_cover_both_mounts_and_skip_a_root_route():
     up = AppConfig(
         name="up",
@@ -251,15 +262,32 @@ def test_limits_cover_both_mounts_and_skip_a_root_route():
         name="home", route_prefix="/", app_type="asgi_app", http={"max_body_bytes": 0}
     )
     plain = AppConfig(name="p", route_prefix="/api/p", app_type="asgi_app")
-    assert body_limits_for_apps([up, root, plain]) == {
+    assert body_limits_for_apps([up, root, plain], default=7) == {
         "/up": 9,
         "/api/up": 9,
         "/home": 0,
+        "/p": 7,
+        "/api/p": 7,
     }
 
 
+def test_a_root_route_cap_is_warned_about(caplog):
+    root = AppConfig(
+        name="home", route_prefix="/", app_type="asgi_app", http={"max_body_bytes": 9}
+    )
+    body_limits_for_apps([root], default=1)
+    assert "site root" in caplog.text
+
+
 @pytest.mark.parametrize(
-    "table", [{"max_body_byte": 5}, {"max_body_bytes": -1}, {"max_body_bytes": "big"}]
+    "table",
+    [
+        {"max_body_byte": 5},
+        {"max_body_bytes": -1},
+        {"max_body_bytes": "big"},
+        {"max_body_bytes": "100"},
+        {"max_body_bytes": True},
+    ],
 )
 def test_a_bad_http_table_fails_loudly(table):
     with pytest.raises(pydantic.ValidationError):
