@@ -259,6 +259,13 @@ class DeployHeadersMiddleware(_PrefixManifestMiddleware):
     added when the underlying value is present — a stub manifest produces a
     short header set (just ``X-Deploy-App``), not bogus SHAs. Values are
     percent-encoded where they are not plain ASCII (see :func:`header_value`).
+
+    A response that already carries one of these three headers is left as it
+    is: the identity set is never mixed from two manifests. That lets a second
+    instance with only a platform manifest sit outside compose-time plugins
+    and name the platform on the responses a plugin answers itself (an auth
+    gate's refusal), while the inner instance names the app only on responses
+    that reached it.
     """
 
     async def __call__(self, scope, receive, send):
@@ -286,11 +293,20 @@ class DeployHeadersMiddleware(_PrefixManifestMiddleware):
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = list(message.get("headers", []))
-                headers.extend(extra)
-                message = {**message, "headers": headers}
+                if not any(_is_deploy_header(name) for name, _ in headers):
+                    headers.extend(extra)
+                    message = {**message, "headers": headers}
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+#: The identity headers :class:`DeployHeadersMiddleware` writes.
+DEPLOY_HEADER_NAMES = frozenset({b"x-deploy-app", b"x-deploy-sha", b"x-deploy-time"})
+
+
+def _is_deploy_header(name: bytes) -> bool:
+    return name.lower() in DEPLOY_HEADER_NAMES
 
 
 def _meta_snippet(manifest: DeployManifest) -> Optional[bytes]:

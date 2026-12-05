@@ -239,6 +239,7 @@ cors_origins = ["*"]                # default: any origin, never with credential
                                     # or list origins ("https://host[:port]") that may
                                     # send credentials (then only those get CORS);
                                     # [] = no CORS. "*" can't be mixed; "null" refused.
+api_docs = true                     # the platform's /docs, /redoc, /openapi.json; false turns them off
 
 [conventions]
 entry_points = ["server.py", "app.py", "main.py"]
@@ -451,7 +452,7 @@ Values expand `~` and `${VAR:-default}`. The mount sits under the app's route, s
 
 ### Deploy manifest (`/_meta`)
 
-enlace answers "what is actually deployed?" via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.
+enlace answers "what is actually deployed?" via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers: the app's on a response the app (or its mount) served, the platform's on one a compose-time plugin answered itself, so an auth gate's refusal says which deploy refused it without naming the app behind the gate. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.
 
 `enlace_version` is what the deploy recorded (or, when the manifest records none, the running version); `enlace_runtime_version` is always the enlace actually running, added at serve time. They differ after an engine-only upgrade (a new wheel and a restart, no redeploy), and `enlace doctor` warns when they do.
 
