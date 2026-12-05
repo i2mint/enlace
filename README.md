@@ -338,6 +338,8 @@ Plugins can also be loaded by name from the `ENLACE_PLUGINS` env var (comma-sepa
 
 Some `app.toml` keys are auth policy that enlace validates and carries but does not interpret: `access`, `allowed_users`, `user_store`, and `csrf` (`true`, or a list of sub-paths such as `["edit"]`), which asks the auth plugin to require a CSRF token on the app's own state-changing requests. `enlace_auth` documents what each one does.
 
+**Per-user directories.** An app that keeps each visitor's files under its data root names the directory with `enlace.user_slug(identity)`: the sha256 of the trimmed, lower-cased email (or user id), so two accounts never share a directory. Readable transforms collide (`a+b@x` and `a-b@x` both become `a-b_at_x` once unsafe characters are replaced). `user_slug_from_state(request.state)` takes the identity the auth plugin set (`user_email`, else `user_id`) and returns `None` for an anonymous request. `enlace.identity` needs only the standard library.
+
 ### Pages from a package
 
 Some apps ship their whole page inside their Python package: a script, a stylesheet and maybe vendored files in a data directory, plus a small HTML shell that tells the script where the API is. One `app.toml` key makes enlace serve both, so the host commits no generated `frontend/index.html` and a UI change ships by upgrading the package:

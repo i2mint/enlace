@@ -70,6 +70,7 @@ enlace/
 ├── degraded.py    # load_or_stub(): loud-and-local 500 stub for an asgi app that fails to load
 ├── body_limit.py  # Request-body cap: 413 over [platform]/app.toml [http] max_body_bytes, pure ASGI
 ├── response_headers.py # app.toml [response_headers] / cross_origin_isolated: per-app headers (COOP/COEP)
+├── identity.py    # user_slug(): injective per-user directory name (sha256 of the normalised identity)
 ├── access.py      # can_see_app / can_open_app / is_user_allowed: the ONE access predicate (launcher + auth gate)
 ├── proxy.py       # Lightweight ASGI reverse proxy for process/external backends (httpx)
 ├── supervise.py   # Dev-mode asyncio process supervisor (health checks, restart, logs)
