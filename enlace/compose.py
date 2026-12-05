@@ -237,10 +237,10 @@ def build_backend(
             continue
         headers_prefix_map[app_config.route_prefix] = app_meta.current
         headers_prefix_map[f"/{app_config.name}"] = app_meta.current
+    # No platform fallback here: the outer instance below names the platform on
+    # every response that names no app, whether a plugin answered it or not.
     parent.add_middleware(
-        DeployHeadersMiddleware,
-        manifests_by_prefix=headers_prefix_map,
-        platform_manifest=platform_meta.current,
+        DeployHeadersMiddleware, manifests_by_prefix=headers_prefix_map
     )
     # The <meta> tags let a browser compare its embedded SHA against /_meta
     # (the stale-cache diagnostic). They rewrite the body, so they must sit
@@ -404,11 +404,11 @@ def build_backend(
 
     add_response_headers(parent, config)
 
-    # The platform's deploy identity on the responses a plugin answers itself
-    # (an auth gate's 401/403/redirect): they say which deploy refused them,
-    # never which app sits behind the gate. Responses that reached the inner
-    # instance (registered before the plugins) already carry their identity
-    # and are left alone.
+    # The platform's deploy identity on every response that names no app: the
+    # platform's own routes, and those a plugin answers itself (an auth gate's
+    # 401/403/redirect), which say which deploy refused them, never which app
+    # sits behind the gate. A response the inner instance (registered before
+    # the plugins) named is left alone.
     parent.add_middleware(
         DeployHeadersMiddleware,
         manifests_by_prefix={},

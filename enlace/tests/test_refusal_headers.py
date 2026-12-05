@@ -137,3 +137,19 @@ def test_a_refused_html_page_carries_no_app_meta_tags(single_app_dir, tmp_path):
     r = _client(single_app_dir, tmp_path, [html_gate]).get("/foo/")
     assert r.status_code == 401
     assert "appsha1" not in r.text
+
+
+def test_an_unrelated_x_deploy_header_does_not_suppress_the_identity():
+    from enlace.manifest import DeployHeadersMiddleware, DeployManifest
+
+    async def app(scope, receive, send):
+        headers = [(b"x-deploy-env", b"prod")]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": b""})
+
+    mw = DeployHeadersMiddleware(
+        app, manifests_by_prefix={}, platform_manifest=DeployManifest(app="p")
+    )
+    r = TestClient(mw).get("/")
+    assert r.headers["x-deploy-env"] == "prod"
+    assert r.headers["x-deploy-app"] == "p"

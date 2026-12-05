@@ -260,7 +260,7 @@ class DeployHeadersMiddleware(_PrefixManifestMiddleware):
     short header set (just ``X-Deploy-App``), not bogus SHAs. Values are
     percent-encoded where they are not plain ASCII (see :func:`header_value`).
 
-    A response that already carries any ``X-Deploy-*`` header is left as it
+    A response that already carries one of these three headers is left as it
     is: the identity set is never mixed from two manifests. That lets a second
     instance with only a platform manifest sit outside compose-time plugins
     and name the platform on the responses a plugin answers itself (an auth
@@ -301,8 +301,12 @@ class DeployHeadersMiddleware(_PrefixManifestMiddleware):
         await self.app(scope, receive, send_with_headers)
 
 
+#: The identity headers :class:`DeployHeadersMiddleware` writes.
+DEPLOY_HEADER_NAMES = frozenset({b"x-deploy-app", b"x-deploy-sha", b"x-deploy-time"})
+
+
 def _is_deploy_header(name: bytes) -> bool:
-    return name.lower().startswith(b"x-deploy-")
+    return name.lower() in DEPLOY_HEADER_NAMES
 
 
 def _meta_snippet(manifest: DeployManifest) -> Optional[bytes]:
