@@ -1027,6 +1027,25 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_can_open</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the caller of ``request`` can open ``app``, not only see it listed.</span>
+
+<span class="sd">    :func:`enlace.access.can_open_app`, with the auth plugin's shared-pass checker</span>
+<span class="sd">    (:data:`enlace.access.SHARED_PASS_STATE_ATTR`) for a ``protected:shared`` app.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">enlace</span><span class="w"> </span><span class="kn">import</span> <span class="n">access</span>
+
+    <span class="k">if</span> <span class="n">app</span><span class="o">.</span><span class="n">access</span> <span class="o">!=</span> <span class="s2">"protected:shared"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_can_access</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span>
+    <span class="n">checker</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="n">access</span><span class="o">.</span><span class="n">SHARED_PASS_STATE_ATTR</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">access</span><span class="o">.</span><span class="n">can_open_app</span><span class="p">(</span>
+        <span class="n">app</span><span class="o">.</span><span class="n">access</span><span class="p">,</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="s2">"user_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="s2">"user_email"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="n">shared_pass</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">holds_shared_pass</span><span class="p">(</span><span class="n">checker</span><span class="p">,</span> <span class="n">app</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">cookies</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_can_access</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether the caller of ``request`` may see ``app`` in /_apps.</span>
 
@@ -1207,6 +1226,8 @@
 <span class="sd">    Each listed app's ``updated_at`` is re-stamped from its *app_metas* reader</span>
 <span class="sd">    on every request (one ``stat`` per app), so a manifest rewritten while the</span>
 <span class="sd">    backend runs moves the launcher's "last updated" without a restart (#84).</span>
+<span class="sd">    It is ``null`` for an app the caller can see but not open (a</span>
+<span class="sd">    ``protected:shared`` app without its password): see :func:`_can_open`.</span>
 <span class="sd">    The stamp lands on the ``AppConfig``, so ``build_launcher_item`` callers</span>
 <span class="sd">    elsewhere (the ``enlace_auth`` metadata edit) see it too.</span>
 <span class="sd">    """</span>
@@ -1230,9 +1251,12 @@
             <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_listed_for</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">can_edit_meta</span><span class="o">=</span><span class="n">can_edit_meta</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">refresh_updated_at</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">app_metas</span><span class="p">)</span>
-            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">build_launcher_item</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">_overlay_entry</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">app</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-            <span class="p">)</span>
+            <span class="n">item</span> <span class="o">=</span> <span class="n">build_launcher_item</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">_overlay_entry</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">app</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">app</span><span class="o">.</span><span class="n">access</span> <span class="o">==</span> <span class="s2">"protected:shared"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_can_open</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+                <span class="c1"># Listed (a password-gated app is listed to everyone), but when it</span>
+                <span class="c1"># was last deployed is for those who can open it.</span>
+                <span class="n">item</span><span class="p">[</span><span class="s2">"updated_at"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"apps"</span><span class="p">:</span> <span class="n">items</span><span class="p">,</span>
             <span class="s2">"user"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">user_id</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">:</span> <span class="n">user_email</span><span class="p">}</span> <span class="k">if</span> <span class="n">user_id</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -1619,7 +1643,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9d0eb642"></script>
+</div><script src="../../_static/documentation_options.js?v=344ec224"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

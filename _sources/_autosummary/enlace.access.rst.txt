@@ -9,12 +9,15 @@ enlace.access
    .. autosummary::
    
       GRANTS_STATE_ATTR
+      SHARED_PASS_STATE_ATTR
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      can_open_app
       can_see_app
       granted_users
+      holds_shared_pass
       is_user_allowed
    

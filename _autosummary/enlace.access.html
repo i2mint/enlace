@@ -288,12 +288,21 @@ launcher uses this module to <em>filter</em>, the gate to <em>deny</em>.</p>
 root app’s state, <a class="reference internal" href="#enlace.access.GRANTS_STATE_ATTR" title="enlace.access.GRANTS_STATE_ATTR"><code class="xref py py-data docutils literal notranslate"><span class="pre">GRANTS_STATE_ATTR</span></code></a>: a callable <code class="docutils literal notranslate"><span class="pre">app_id</span> <span class="pre">-&gt;</span> <span class="pre">iterable</span> <span class="pre">of</span>
 <span class="pre">emails</span></code> of currently active grants, installed by the auth plugin (the same
 callable its gate consults). Absent it, only the static <code class="docutils literal notranslate"><span class="pre">allowed_users</span></code> count.</p>
+<p>Seeing an app is not opening it: a <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code> app is listed to everyone
+but opened only with its password. What the launcher tells about an app beyond
+its existence (its deploy time) goes only to a caller who can open it
+(<a class="reference internal" href="#enlace.access.can_open_app" title="enlace.access.can_open_app"><code class="xref py py-func docutils literal notranslate"><span class="pre">can_open_app()</span></code></a>). Whether a request holds an app’s shared pass is again the
+auth plugin’s to say, through <a class="reference internal" href="#enlace.access.SHARED_PASS_STATE_ATTR" title="enlace.access.SHARED_PASS_STATE_ATTR"><code class="xref py py-data docutils literal notranslate"><span class="pre">SHARED_PASS_STATE_ATTR</span></code></a>; absent it, nobody
+does (deny by default).</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.access.GRANTS_STATE_ATTR" title="enlace.access.GRANTS_STATE_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GRANTS_STATE_ATTR</span></code></a></p></td>
 <td><p>The root app's <code class="docutils literal notranslate"><span class="pre">state</span></code> attribute an auth plugin sets to its grants resolver.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.access.SHARED_PASS_STATE_ATTR" title="enlace.access.SHARED_PASS_STATE_ATTR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHARED_PASS_STATE_ATTR</span></code></a></p></td>
+<td><p>The root app's <code class="docutils literal notranslate"><span class="pre">state</span></code> attribute an auth plugin sets to its shared-pass checker: <code class="docutils literal notranslate"><span class="pre">(app_id,</span> <span class="pre">cookies)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, whether these request cookies open that <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code> app (the same check its gate makes).</p></td>
 </tr>
 </tbody>
 </table>
@@ -302,11 +311,17 @@ callable its gate consults). Absent it, only the static <code class="docutils li
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.access.can_see_app" title="enlace.access.can_see_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_see_app</span></code></a>(access, user_id, user_email, *)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.access.can_open_app" title="enlace.access.can_open_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_open_app</span></code></a>(access, user_id, user_email, *)</p></td>
+<td><p>Whether the caller can open an app of this access level, not only see it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.access.can_see_app" title="enlace.access.can_see_app"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_see_app</span></code></a>(access, user_id, user_email, *)</p></td>
 <td><p>Whether the <code class="docutils literal notranslate"><span class="pre">/_apps</span></code> launcher shows an app of this access level.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.access.granted_users" title="enlace.access.granted_users"><code class="xref py py-obj docutils literal notranslate"><span class="pre">granted_users</span></code></a>(resolver, app_id)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.access.granted_users" title="enlace.access.granted_users"><code class="xref py py-obj docutils literal notranslate"><span class="pre">granted_users</span></code></a>(resolver, app_id)</p></td>
 <td><p>The lowercased emails holding an active runtime grant for <code class="docutils literal notranslate"><span class="pre">app_id</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.access.holds_shared_pass" title="enlace.access.holds_shared_pass"><code class="xref py py-obj docutils literal notranslate"><span class="pre">holds_shared_pass</span></code></a>(checker, app_id, cookies)</p></td>
+<td><p>Whether <em>cookies</em> open the <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code> app <em>app_id</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.access.is_user_allowed" title="enlace.access.is_user_allowed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_user_allowed</span></code></a>(user_id, user_email, *[, ...])</p></td>
 <td><p>Whether an authenticated user passes a <code class="docutils literal notranslate"><span class="pre">protected:user</span></code> app's allowlist.</p></td>
@@ -318,6 +333,39 @@ callable its gate consults). Absent it, only the static <code class="docutils li
 <dt class="sig sig-object py" id="enlace.access.GRANTS_STATE_ATTR">
 <span class="sig-prename descclassname"><span class="pre">enlace.access.</span></span><span class="sig-name descname"><span class="pre">GRANTS_STATE_ATTR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'dynamic_allowed_users'</span></span><a class="headerlink" href="#enlace.access.GRANTS_STATE_ATTR" title="Link to this definition">¶</a></dt>
 <dd><p>The root app’s <code class="docutils literal notranslate"><span class="pre">state</span></code> attribute an auth plugin sets to its grants resolver.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.access.SHARED_PASS_STATE_ATTR">
+<span class="sig-prename descclassname"><span class="pre">enlace.access.</span></span><span class="sig-name descname"><span class="pre">SHARED_PASS_STATE_ATTR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'shared_pass_checker'</span></span><a class="headerlink" href="#enlace.access.SHARED_PASS_STATE_ATTR" title="Link to this definition">¶</a></dt>
+<dd><p>The root app’s <code class="docutils literal notranslate"><span class="pre">state</span></code> attribute an auth plugin sets to its shared-pass
+checker: <code class="docutils literal notranslate"><span class="pre">(app_id,</span> <span class="pre">cookies)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, whether these request cookies open
+that <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code> app (the same check its gate makes).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.access.can_open_app">
+<span class="sig-prename descclassname"><span class="pre">enlace.access.</span></span><span class="sig-name descname"><span class="pre">can_open_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">access</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user_email</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">allowed_users</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">granted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shared_pass</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/access.html#can_open_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.access.can_open_app" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the caller can open an app of this access level, not only see it.</p>
+<p>Same as <a class="reference internal" href="#enlace.access.can_see_app" title="enlace.access.can_see_app"><code class="xref py py-func docutils literal notranslate"><span class="pre">can_see_app()</span></code></a> except for <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code>, which is listed to
+everyone but opened only with its password (<em>shared_pass</em>, from
+<a class="reference internal" href="#enlace.access.holds_shared_pass" title="enlace.access.holds_shared_pass"><code class="xref py py-func docutils literal notranslate"><span class="pre">holds_shared_pass()</span></code></a>). The launcher gives an app’s deploy time only to a
+caller who can open it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">can_open_app</span><span class="p">(</span><span class="s2">"public"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">can_open_app</span><span class="p">(</span><span class="s2">"protected:shared"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">can_open_app</span><span class="p">(</span><span class="s2">"protected:shared"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">shared_pass</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">can_open_app</span><span class="p">(</span><span class="s2">"protected:user"</span><span class="p">,</span> <span class="s2">"ann"</span><span class="p">,</span> <span class="s2">"ann@x.org"</span><span class="p">,</span> <span class="n">allowed_users</span><span class="o">=</span><span class="p">[</span><span class="s2">"bob@x.org"</span><span class="p">])</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -351,6 +399,26 @@ auth or the listing. It is logged, not raised.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.access.holds_shared_pass">
+<span class="sig-prename descclassname"><span class="pre">enlace.access.</span></span><span class="sig-name descname"><span class="pre">holds_shared_pass</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checker</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">app_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cookies</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/access.html#holds_shared_pass"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.access.holds_shared_pass" title="Link to this definition">¶</a></dt>
+<dd><p>Whether <em>cookies</em> open the <code class="docutils literal notranslate"><span class="pre">protected:shared</span></code> app <em>app_id</em>.</p>
+<p>No checker (no auth plugin) means no: deny by default. A checker that raises
+is logged and counts as no, like a grants lookup that fails.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">holds_shared_pass</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"notes"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"shared_auth_notes"</span><span class="p">:</span> <span class="s2">"x"</span><span class="p">})</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">holds_shared_pass</span><span class="p">(</span><span class="k">lambda</span> <span class="n">app</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="s2">"shared_auth_"</span> <span class="o">+</span> <span class="n">app</span> <span class="ow">in</span> <span class="n">c</span><span class="p">,</span> <span class="s2">"notes"</span><span class="p">,</span>
+<span class="gp">... </span>                  <span class="p">{</span><span class="s2">"shared_auth_notes"</span><span class="p">:</span> <span class="s2">"x"</span><span class="p">})</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -425,8 +493,11 @@ app is open to any authenticated user. An unauthenticated caller
             <ul>
 <li><a class="reference internal" href="#">enlace.access</a><ul>
 <li><a class="reference internal" href="#enlace.access.GRANTS_STATE_ATTR"><code class="docutils literal notranslate"><span class="pre">GRANTS_STATE_ATTR</span></code></a></li>
+<li><a class="reference internal" href="#enlace.access.SHARED_PASS_STATE_ATTR"><code class="docutils literal notranslate"><span class="pre">SHARED_PASS_STATE_ATTR</span></code></a></li>
+<li><a class="reference internal" href="#enlace.access.can_open_app"><code class="docutils literal notranslate"><span class="pre">can_open_app()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.access.can_see_app"><code class="docutils literal notranslate"><span class="pre">can_see_app()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.access.granted_users"><code class="docutils literal notranslate"><span class="pre">granted_users()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.access.holds_shared_pass"><code class="docutils literal notranslate"><span class="pre">holds_shared_pass()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.access.is_user_allowed"><code class="docutils literal notranslate"><span class="pre">is_user_allowed()</span></code></a></li>
 </ul>
 </li>
@@ -439,7 +510,7 @@ app is open to any authenticated user. An unauthenticated caller
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=9d0eb642"></script>
+</div><script src="../_static/documentation_options.js?v=344ec224"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

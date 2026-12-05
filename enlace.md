@@ -1,4 +1,4 @@
-> built 2026-12-05 00:57 UTC from 1a192a5 (main) · enlace 0.1.74. Details: build_info.json
+> built 2026-12-05 03:25 UTC from 871f15f (main) · enlace 0.1.75. Details: build_info.json
 
 # index.html.md
 
@@ -508,21 +508,60 @@ root app’s state, [`GRANTS_STATE_ATTR`](_autosummary/enlace.access.html.md#enl
 emails` of currently active grants, installed by the auth plugin (the same
 callable its gate consults). Absent it, only the static `allowed_users` count.
 
+Seeing an app is not opening it: a `protected:shared` app is listed to everyone
+but opened only with its password. What the launcher tells about an app beyond
+its existence (its deploy time) goes only to a caller who can open it
+([`can_open_app()`](_autosummary/enlace.access.html.md#enlace.access.can_open_app)). Whether a request holds an app’s shared pass is again the
+auth plugin’s to say, through [`SHARED_PASS_STATE_ATTR`](_autosummary/enlace.access.html.md#enlace.access.SHARED_PASS_STATE_ATTR); absent it, nobody
+does (deny by default).
+
 ### Module Attributes
 
-| [`GRANTS_STATE_ATTR`](_autosummary/enlace.access.html.md#enlace.access.GRANTS_STATE_ATTR)   | The root app's `state` attribute an auth plugin sets to its grants resolver.   |
-|----------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`GRANTS_STATE_ATTR`](_autosummary/enlace.access.html.md#enlace.access.GRANTS_STATE_ATTR)      | The root app's `state` attribute an auth plugin sets to its grants resolver.                                                                                                                                  |
+|-------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`SHARED_PASS_STATE_ATTR`](_autosummary/enlace.access.html.md#enlace.access.SHARED_PASS_STATE_ATTR) | The root app's `state` attribute an auth plugin sets to its shared-pass checker: `(app_id, cookies) -> bool`, whether these request cookies open that `protected:shared` app (the same check its gate makes). |
 
 ### Functions
 
-| [`can_see_app`](_autosummary/enlace.access.html.md#enlace.access.can_see_app)(access, user_id, user_email, \*)    | Whether the `/_apps` launcher shows an app of this access level.         |
-|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| [`granted_users`](_autosummary/enlace.access.html.md#enlace.access.granted_users)(resolver, app_id)                 | The lowercased emails holding an active runtime grant for `app_id`.      |
-| [`is_user_allowed`](_autosummary/enlace.access.html.md#enlace.access.is_user_allowed)(user_id, user_email, \*[, ...]) | Whether an authenticated user passes a `protected:user` app's allowlist. |
+| [`can_open_app`](_autosummary/enlace.access.html.md#enlace.access.can_open_app)(access, user_id, user_email, \*)   | Whether the caller can open an app of this access level, not only see it.   |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`can_see_app`](_autosummary/enlace.access.html.md#enlace.access.can_see_app)(access, user_id, user_email, \*)    | Whether the `/_apps` launcher shows an app of this access level.            |
+| [`granted_users`](_autosummary/enlace.access.html.md#enlace.access.granted_users)(resolver, app_id)                 | The lowercased emails holding an active runtime grant for `app_id`.         |
+| [`holds_shared_pass`](_autosummary/enlace.access.html.md#enlace.access.holds_shared_pass)(checker, app_id, cookies)     | Whether *cookies* open the `protected:shared` app *app_id*.                 |
+| [`is_user_allowed`](_autosummary/enlace.access.html.md#enlace.access.is_user_allowed)(user_id, user_email, \*[, ...]) | Whether an authenticated user passes a `protected:user` app's allowlist.    |
 
 ### enlace.access.GRANTS_STATE_ATTR *= 'dynamic_allowed_users'*
 
 The root app’s `state` attribute an auth plugin sets to its grants resolver.
+
+### enlace.access.SHARED_PASS_STATE_ATTR *= 'shared_pass_checker'*
+
+The root app’s `state` attribute an auth plugin sets to its shared-pass
+checker: `(app_id, cookies) -> bool`, whether these request cookies open
+that `protected:shared` app (the same check its gate makes).
+
+### enlace.access.can_open_app(access, user_id, user_email, , allowed_users=(), granted=(), shared_pass=False)
+
+Whether the caller can open an app of this access level, not only see it.
+
+Same as [`can_see_app()`](_autosummary/enlace.access.html.md#enlace.access.can_see_app) except for `protected:shared`, which is listed to
+everyone but opened only with its password (*shared_pass*, from
+[`holds_shared_pass()`](_autosummary/enlace.access.html.md#enlace.access.holds_shared_pass)). The launcher gives an app’s deploy time only to a
+caller who can open it.
+
+```pycon
+>>> can_open_app("public", None, None)
+True
+>>> can_open_app("protected:shared", None, None)
+False
+>>> can_open_app("protected:shared", None, None, shared_pass=True)
+True
+>>> can_open_app("protected:user", "ann", "ann@x.org", allowed_users=["bob@x.org"])
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### enlace.access.can_see_app(access, user_id, user_email, , allowed_users=(), granted=())
 
@@ -551,6 +590,24 @@ auth or the listing. It is logged, not raised.
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### enlace.access.holds_shared_pass(checker, app_id, cookies)
+
+Whether *cookies* open the `protected:shared` app *app_id*.
+
+No checker (no auth plugin) means no: deny by default. A checker that raises
+is logged and counts as no, like a grants lookup that fails.
+
+```pycon
+>>> holds_shared_pass(None, "notes", {"shared_auth_notes": "x"})
+False
+>>> holds_shared_pass(lambda app, c: "shared_auth_" + app in c, "notes",
+...                   {"shared_auth_notes": "x"})
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### enlace.access.is_user_allowed(user_id, user_email, , allowed_users=(), granted=())
 
@@ -5208,7 +5265,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 00:57 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/1a192a5c133f70751a30b58668aa5d7234458989"><code>1a192a5</code></a> on branch <code>main</code>, for **enlace 0.1.74** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 03:25 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/871f15ff29f5de56d7f605fb21b103cb0ccc1d1a"><code>871f15f</code></a> on branch <code>main</code>, for **enlace 0.1.75** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5217,7 +5274,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/1a192a5c133f70751a30b58668aa5d7234458989"><code>1a192a5c133f70751a30b58668aa5d7234458989</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/871f15ff29f5de56d7f605fb21b103cb0ccc1d1a"><code>871f15ff29f5de56d7f605fb21b103cb0ccc1d1a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5228,9 +5285,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47457859357">47457859357</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47473003347">47473003347</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>1a192a5c133f70751a30b58668aa5d7234458989</code> (in the history of the built commit) |
+| Event commit | <code>871f15ff29f5de56d7f605fb21b103cb0ccc1d1a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5255,13 +5312,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.74/">0.1.74</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.75/">0.1.75</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 1a192a5c133f70751a30b58668aa5d7234458989
+git checkout 871f15ff29f5de56d7f605fb21b103cb0ccc1d1a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

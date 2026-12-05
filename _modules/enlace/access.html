@@ -281,10 +281,17 @@
 <span class="sd">root app's state, :data:`GRANTS_STATE_ATTR`: a callable ``app_id -&gt; iterable of</span>
 <span class="sd">emails`` of currently active grants, installed by the auth plugin (the same</span>
 <span class="sd">callable its gate consults). Absent it, only the static ``allowed_users`` count.</span>
+
+<span class="sd">Seeing an app is not opening it: a ``protected:shared`` app is listed to everyone</span>
+<span class="sd">but opened only with its password. What the launcher tells about an app beyond</span>
+<span class="sd">its existence (its deploy time) goes only to a caller who can open it</span>
+<span class="sd">(:func:`can_open_app`). Whether a request holds an app's shared pass is again the</span>
+<span class="sd">auth plugin's to say, through :data:`SHARED_PASS_STATE_ATTR`; absent it, nobody</span>
+<span class="sd">does (deny by default).</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="n">_logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"enlace.access"</span><span class="p">)</span>
 
@@ -292,6 +299,13 @@
 <span class="n">GRANTS_STATE_ATTR</span> <span class="o">=</span> <span class="s2">"dynamic_allowed_users"</span>
 
 <span class="n">GrantsResolver</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+
+<span class="c1">#: The root app's ``state`` attribute an auth plugin sets to its shared-pass</span>
+<span class="c1">#: checker: ``(app_id, cookies) -&gt; bool``, whether these request cookies open</span>
+<span class="c1">#: that ``protected:shared`` app (the same check its gate makes).</span>
+<span class="n">SHARED_PASS_STATE_ATTR</span> <span class="o">=</span> <span class="s2">"shared_pass_checker"</span>
+
+<span class="n">SharedPassChecker</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="granted_users">
@@ -378,6 +392,69 @@
         <span class="p">)</span>
     <span class="k">return</span> <span class="kc">False</span></div>
 
+
+
+<div class="viewcode-block" id="holds_shared_pass">
+<a class="viewcode-back" href="../../_autosummary/enlace.access.html#enlace.access.holds_shared_pass">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">holds_shared_pass</span><span class="p">(</span>
+    <span class="n">checker</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SharedPassChecker</span><span class="p">],</span> <span class="n">app_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cookies</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *cookies* open the ``protected:shared`` app *app_id*.</span>
+
+<span class="sd">    No checker (no auth plugin) means no: deny by default. A checker that raises</span>
+<span class="sd">    is logged and counts as no, like a grants lookup that fails.</span>
+
+<span class="sd">    &gt;&gt;&gt; holds_shared_pass(None, "notes", {"shared_auth_notes": "x"})</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; holds_shared_pass(lambda app, c: "shared_auth_" + app in c, "notes",</span>
+<span class="sd">    ...                   {"shared_auth_notes": "x"})</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">checker</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">checker</span><span class="p">(</span><span class="n">app_id</span><span class="p">,</span> <span class="n">cookies</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - a broken checker must not open anything</span>
+        <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"shared-pass check for </span><span class="si">%r</span><span class="s2"> failed (</span><span class="si">%s</span><span class="s2">); treating as no"</span><span class="p">,</span> <span class="n">app_id</span><span class="p">,</span> <span class="n">e</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
+
+
+
+<div class="viewcode-block" id="can_open_app">
+<a class="viewcode-back" href="../../_autosummary/enlace.access.html#enlace.access.can_open_app">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">can_open_app</span><span class="p">(</span>
+    <span class="n">access</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">user_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">user_email</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">allowed_users</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">granted</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">shared_pass</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the caller can open an app of this access level, not only see it.</span>
+
+<span class="sd">    Same as :func:`can_see_app` except for ``protected:shared``, which is listed to</span>
+<span class="sd">    everyone but opened only with its password (*shared_pass*, from</span>
+<span class="sd">    :func:`holds_shared_pass`). The launcher gives an app's deploy time only to a</span>
+<span class="sd">    caller who can open it.</span>
+
+<span class="sd">    &gt;&gt;&gt; can_open_app("public", None, None)</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; can_open_app("protected:shared", None, None)</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; can_open_app("protected:shared", None, None, shared_pass=True)</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; can_open_app("protected:user", "ann", "ann@x.org", allowed_users=["bob@x.org"])</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">access</span> <span class="o">==</span> <span class="s2">"protected:shared"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">shared_pass</span>
+    <span class="k">return</span> <span class="n">can_see_app</span><span class="p">(</span>
+        <span class="n">access</span><span class="p">,</span> <span class="n">user_id</span><span class="p">,</span> <span class="n">user_email</span><span class="p">,</span> <span class="n">allowed_users</span><span class="o">=</span><span class="n">allowed_users</span><span class="p">,</span> <span class="n">granted</span><span class="o">=</span><span class="n">granted</span>
+    <span class="p">)</span></div>
+
 </pre></div>
         </article>
       </div>
@@ -406,7 +483,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9d0eb642"></script>
+</div><script src="../../_static/documentation_options.js?v=344ec224"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
