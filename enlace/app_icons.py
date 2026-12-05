@@ -33,7 +33,12 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from enlace.html_rewrite import HEAD_CLOSE_RE, inject_into_head, rewrite_html_response
+from enlace.html_rewrite import (
+    HEAD_CLOSE_RE,
+    inject_into_head,
+    is_html_document,
+    rewrite_html_response,
+)
 from enlace.util import url_path
 
 # favicon (32), apple-touch-icon (180), manifest (192, 512 — Chrome's install bar).
@@ -334,6 +339,8 @@ class AppIconLinksMiddleware:
         overlay = overlay_entry(scope, app.name)
 
         def rewrite(body: bytes) -> bytes:
+            if not is_html_document(body):
+                return body  # a fragment a page inserts: it has no head (#110)
             try:
                 icon = resolve_app_icon(app, self._config, overlay, token_only=True)
                 _, _, replace = icon_source(app, self._config, overlay)

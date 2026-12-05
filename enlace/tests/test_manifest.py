@@ -458,6 +458,25 @@ def test_inject_meta_prepends_when_no_head():
     assert out == b"<meta><body>hi</body>"
 
 
+def test_inject_meta_leaves_a_fragment_alone():
+    """#110: no head, no html, body or doctype: a fragment, returned unchanged."""
+    body = b"<section><header>h</header><p>text</p></section>"
+    assert _inject_meta(body, b"<meta>") == body
+
+
+def test_inject_meta_after_the_doctype_or_html_open():
+    assert (
+        _inject_meta(b"<!DOCTYPE html><p>x", b"<meta>") == b"<!DOCTYPE html><meta><p>x"
+    )
+    assert _inject_meta(b"<html lang=en><p>x", b"<meta>") == b"<html lang=en><meta><p>x"
+
+
+def test_inject_meta_does_not_mistake_header_for_head():
+    body = b"<html><header>h</header><body>x</body></html>"
+    out = _inject_meta(body, b"<meta>")
+    assert out == b"<html><meta><header>h</header><body>x</body></html>"
+
+
 def test_inject_meta_head_close_case_insensitive():
     body = b"<HTML><HEAD></HEAD></HTML>"
     out = _inject_meta(body, b"<meta>")

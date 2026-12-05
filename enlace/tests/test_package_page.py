@@ -196,10 +196,11 @@ def test_the_apps_own_shell_function(tmp_path, page_pkg):
         shell = "{PKG}.web:page_shell"
         """,
     )
-    # the platform's icon links are added; the app's shell is otherwise as built
-    assert client.get("/demo/").text.endswith(
-        "<!doctype html><p>own shell api=/api/demo base=/demo title=Mine</p>"
-    )
+    # the platform's icon links are added (after the doctype, never before it,
+    # which would mean quirks mode); the app's shell is otherwise as built
+    text = client.get("/demo/").text
+    assert text.startswith("<!doctype html><link rel=")
+    assert text.endswith("<p>own shell api=/api/demo base=/demo title=Mine</p>")
 
 
 def test_allowlist_restricts_the_files(tmp_path, page_pkg):

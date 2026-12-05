@@ -15,22 +15,57 @@ import re
 from typing import Callable, Optional
 
 HEAD_CLOSE_RE = re.compile(rb"</head\s*>", re.IGNORECASE)
-HEAD_OPEN_RE = re.compile(rb"<head[^>]*>", re.IGNORECASE)
+HEAD_OPEN_RE = re.compile(rb"<head(?:\s[^>]*)?>", re.IGNORECASE)
+HTML_OPEN_RE = re.compile(rb"<html(?:\s[^>]*)?>", re.IGNORECASE)
+BODY_OPEN_RE = re.compile(rb"<body(?:\s[^>]*)?>", re.IGNORECASE)
+DOCTYPE_RE = re.compile(rb"<!doctype[^>]*>", re.IGNORECASE)
+
+
+def is_html_document(body: bytes) -> bool:
+    """Whether *body* is a whole HTML document, not a fragment of one.
+
+    A document has a doctype, or an ``<html>``, ``<head>`` or ``<body>`` tag. A
+    fragment (``<section>...</section>``, fetched and inserted by a page's own
+    script) has none, and head tags added to it would land in the page's body.
+
+    >>> is_html_document(b"<!doctype html><title>t</title>")
+    True
+    >>> is_html_document(b"<section><h2>Guide</h2></section>")
+    False
+    """
+    return any(
+        rx.search(body)
+        for rx in (HEAD_CLOSE_RE, HEAD_OPEN_RE, HTML_OPEN_RE, BODY_OPEN_RE, DOCTYPE_RE)
+    )
 
 
 def inject_into_head(body: bytes, snippet: bytes) -> bytes:
-    """Insert ``snippet`` into ``body`` just before ``</head>``.
+    """Insert ``snippet`` into the head of the HTML document ``body``.
 
-    Falls back to just after an opening ``<head ...>`` tag, then to
-    prepending — so even malformed HTML still carries the tags.
+    Just before ``</head>``; else just after ``<head ...>``; else, for a
+    document whose head is implied, just after ``<html ...>``, before
+    ``<body ...>``, or after the doctype (never before it, which would put the
+    page in quirks mode). A fragment (no such tag, see :func:`is_html_document`)
+    comes back unchanged: it has no head, and its tags would land in the body of
+    whatever page inserts it.
+
+    >>> inject_into_head(b"<!doctype html><p>x", b"<meta>")
+    b'<!doctype html><meta><p>x'
+    >>> inject_into_head(b"<section>x</section>", b"<meta>")
+    b'<section>x</section>'
     """
-    m = HEAD_CLOSE_RE.search(body)
-    if m:
-        return body[: m.start()] + snippet + body[m.start() :]
-    m = HEAD_OPEN_RE.search(body)
-    if m:
-        return body[: m.end()] + snippet + body[m.end() :]
-    return snippet + body
+    for rx, at_end in (
+        (HEAD_CLOSE_RE, False),
+        (HEAD_OPEN_RE, True),
+        (HTML_OPEN_RE, True),
+        (BODY_OPEN_RE, False),
+        (DOCTYPE_RE, True),
+    ):
+        m = rx.search(body)
+        if m:
+            i = m.end() if at_end else m.start()
+            return body[:i] + snippet + body[i:]
+    return body
 
 
 def header_value(headers, name: bytes) -> Optional[bytes]:
