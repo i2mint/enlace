@@ -738,3 +738,40 @@ def test_refresh_updated_at_keeps_a_known_date_over_a_corrupt_manifest(tmp_path)
 
     refresh_updated_at(app, backend.state.app_manifest_readers)
     assert app.updated_at == "2026-04-28T12:16:50+02:00"
+
+
+def test_updated_at_of_a_password_gated_app_is_only_for_its_pass_holders(tmp_path):
+    """A protected:shared app is listed to everyone, but not when it was deployed."""
+    from enlace.access import SHARED_PASS_STATE_ATTR
+
+    manifests = tmp_path / "manifests"
+    _write_manifest(manifests, "gated", committed_at="2026-04-28T12:16:50+02:00")
+    _write_manifest(manifests, "pubapp", committed_at="2026-04-01T00:00:00+00:00")
+    gated = _make_public_app("gated").model_copy(update={"access": "protected:shared"})
+    cfg = PlatformConfig(apps=[gated, _make_public_app()], manifest_dir=manifests)
+
+    def dates(backend, cookies=None):
+        client = TestClient(backend, cookies=cookies or {})
+        return {a["name"]: a["updated_at"] for a in client.get("/_apps").json()["apps"]}
+
+    # No auth plugin: nobody holds the pass, the app is still listed.
+    assert dates(build_backend(cfg)) == {
+        "gated": None,
+        "pubapp": "2026-04-01T00:00:00+00:00",
+    }
+    backend = build_backend(cfg)
+    setattr(
+        backend.state,
+        SHARED_PASS_STATE_ATTR,
+        lambda app_id, cookies: cookies.get(f"shared_auth_{app_id}") == "ok",
+    )
+    assert dates(backend)["gated"] is None
+    assert dates(backend, {"shared_auth_gated": "ok"})["gated"] == (
+        "2026-04-28T12:16:50+02:00"
+    )
+
+    def broken(app_id, cookies):
+        raise RuntimeError("store down")
+
+    setattr(backend.state, SHARED_PASS_STATE_ATTR, broken)
+    assert dates(backend, {"shared_auth_gated": "ok"})["gated"] is None

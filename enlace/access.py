@@ -15,10 +15,17 @@ Runtime grants reach enlace core through one dependency-injection slot on the
 root app's state, :data:`GRANTS_STATE_ATTR`: a callable ``app_id -> iterable of
 emails`` of currently active grants, installed by the auth plugin (the same
 callable its gate consults). Absent it, only the static ``allowed_users`` count.
+
+Seeing an app is not opening it: a ``protected:shared`` app is listed to everyone
+but opened only with its password. What the launcher tells about an app beyond
+its existence (its deploy time) goes only to a caller who can open it
+(:func:`can_open_app`). Whether a request holds an app's shared pass is again the
+auth plugin's to say, through :data:`SHARED_PASS_STATE_ATTR`; absent it, nobody
+does (deny by default).
 """
 
 import logging
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Mapping, Optional
 
 _logger = logging.getLogger("enlace.access")
 
@@ -26,6 +33,13 @@ _logger = logging.getLogger("enlace.access")
 GRANTS_STATE_ATTR = "dynamic_allowed_users"
 
 GrantsResolver = Callable[[str], Iterable[str]]
+
+#: The root app's ``state`` attribute an auth plugin sets to its shared-pass
+#: checker: ``(app_id, cookies) -> bool``, whether these request cookies open
+#: that ``protected:shared`` app (the same check its gate makes).
+SHARED_PASS_STATE_ATTR = "shared_pass_checker"
+
+SharedPassChecker = Callable[[str, Mapping[str, str]], bool]
 
 
 def granted_users(resolver: Optional[GrantsResolver], app_id: str) -> frozenset[str]:
@@ -103,3 +117,60 @@ def can_see_app(
             user_id, user_email, allowed_users=allowed_users, granted=granted
         )
     return False
+
+
+def holds_shared_pass(
+    checker: Optional[SharedPassChecker], app_id: str, cookies: Mapping[str, str]
+) -> bool:
+    """Whether *cookies* open the ``protected:shared`` app *app_id*.
+
+    No checker (no auth plugin) means no: deny by default. A checker that raises
+    is logged and counts as no, like a grants lookup that fails.
+
+    >>> holds_shared_pass(None, "notes", {"shared_auth_notes": "x"})
+    False
+    >>> holds_shared_pass(lambda app, c: "shared_auth_" + app in c, "notes",
+    ...                   {"shared_auth_notes": "x"})
+    True
+    """
+    if checker is None:
+        return False
+    try:
+        return bool(checker(app_id, cookies))
+    except Exception as e:  # noqa: BLE001 - a broken checker must not open anything
+        _logger.warning(
+            "shared-pass check for %r failed (%s); treating as no", app_id, e
+        )
+        return False
+
+
+def can_open_app(
+    access: str,
+    user_id: Optional[str],
+    user_email: Optional[str],
+    *,
+    allowed_users: Iterable[str] = (),
+    granted: Iterable[str] = (),
+    shared_pass: bool = False,
+) -> bool:
+    """Whether the caller can open an app of this access level, not only see it.
+
+    Same as :func:`can_see_app` except for ``protected:shared``, which is listed to
+    everyone but opened only with its password (*shared_pass*, from
+    :func:`holds_shared_pass`). The launcher gives an app's deploy time only to a
+    caller who can open it.
+
+    >>> can_open_app("public", None, None)
+    True
+    >>> can_open_app("protected:shared", None, None)
+    False
+    >>> can_open_app("protected:shared", None, None, shared_pass=True)
+    True
+    >>> can_open_app("protected:user", "ann", "ann@x.org", allowed_users=["bob@x.org"])
+    False
+    """
+    if access == "protected:shared":
+        return shared_pass
+    return can_see_app(
+        access, user_id, user_email, allowed_users=allowed_users, granted=granted
+    )
