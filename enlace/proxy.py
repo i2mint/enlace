@@ -403,7 +403,12 @@ def make_proxy_app(
 
 
 class _HttpxProxy:
-    """Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``."""
+    """Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``.
+
+    The request body is streamed to the upstream as it arrives, so a slow upload holds
+    one upstream connection (httpx's default pool: 100) for as long as the client takes
+    to send it, and the body cap (``enlace.body_limit``) fires mid-stream.
+    """
 
     def __init__(
         self,
@@ -507,12 +512,11 @@ class _HttpxProxy:
         # gateway never holds (or re-copies) the whole of it, and the body cap
         # (enlace.body_limit) fires while the upstream is already receiving.
         body_failure: list = []
-        has_body = any(
-            name == b"transfer-encoding"
-            or (name == b"content-length" and value.strip() not in (b"", b"0"))
-            for name, value in scope.get("headers", [])
+        first = await _receive_first(receive, body_failure)
+        has_body = bool(first.get("body")) or first.get("more_body", False)
+        content = (
+            _stream_request_body(first, receive, body_failure) if has_body else b""
         )
-        content = _stream_request_body(receive, body_failure) if has_body else b""
 
         # Forward headers (skip hop-by-hop)
         headers = {}
@@ -554,7 +558,11 @@ class _HttpxProxy:
             request.extensions["timeout"] = timeout_override
 
         try:
-            response = await client.send(request, stream=True)
+            try:
+                response = await client.send(request, stream=True)
+            finally:
+                if hasattr(content, "aclose"):
+                    await content.aclose()
         except Exception:
             if body_failure:
                 # `receive` failed (the body cap, a disconnect): that is the answer,
@@ -604,25 +612,39 @@ class _HttpxProxy:
             await response.aclose()
 
 
-async def _stream_request_body(receive, failure: list):
-    """Yield the request body chunk by chunk from an ASGI ``receive``.
+class ClientDisconnected(Exception):
+    """The client went away before it finished sending its request body."""
+
+
+async def _receive_first(receive, failure: list) -> dict:
+    """The first ``receive()`` message; a failure is recorded and re-raised."""
+    try:
+        return await receive()
+    except BaseException as error:
+        failure.append(error)
+        raise
+
+
+async def _stream_request_body(first: dict, receive, failure: list):
+    """Yield the request body chunk by chunk, starting from the already-read ``first``.
 
     An exception from ``receive`` (``enlace.body_limit``'s cap, say) is recorded in
-    ``failure`` and re-raised, so the caller can tell it from an upstream error.
+    ``failure`` and re-raised, so the caller can tell it from an upstream error. A
+    client that disconnects mid-body raises :class:`ClientDisconnected`, so the
+    upstream sees a broken request, never a short one that looks complete.
     """
+    message = first
     while True:
-        try:
-            message = await receive()
-        except BaseException as error:
-            failure.append(error)
-            raise
         if message.get("type") == "http.disconnect":
-            return
+            error = ClientDisconnected("client disconnected mid-body")
+            failure.append(error)
+            raise error
         chunk = message.get("body", b"")
         if chunk:
             yield chunk
         if not message.get("more_body", False):
             return
+        message = await _receive_first(receive, failure)
 
 
 #: Close code for a refused websocket: "unexpected condition" (RFC 6455
