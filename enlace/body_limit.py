@@ -40,7 +40,8 @@ from typing import Optional
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from enlace.response_headers import app_mounts, path_under
+from enlace.response_headers import app_mounts
+from enlace.util import path_under
 
 logger = logging.getLogger(__name__)
 

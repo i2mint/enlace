@@ -39,6 +39,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field, ValidationError
 
 from enlace.html_rewrite import inject_into_head, rewrite_html_response
+from enlace.util import path_under
 
 _logger = logging.getLogger("enlace.manifest")
 
@@ -226,7 +227,7 @@ class _PrefixManifestMiddleware:
 
     def _select(self, path: str) -> Optional[DeployManifest]:
         for prefix, manifest in self._prefixes:
-            if path == prefix or path.startswith(prefix + "/"):
+            if path_under(prefix, path):
                 return _resolve(manifest)
         return _resolve(self._platform)
 

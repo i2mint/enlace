@@ -23,6 +23,21 @@ def url_path(path: str) -> str:
     return quote(path, safe="/")
 
 
+def path_under(prefix: str, path: str) -> bool:
+    """Whether *path* is *prefix* or below it, by whole segments.
+
+    The one rule for "does this mount / rule / manifest cover this request path",
+    so a change to it (trailing slashes, encoding) lands everywhere at once.
+    *prefix* is taken as given: strip a trailing slash first if it may have one.
+
+    >>> path_under("/a/lab", "/a/lab/x"), path_under("/a/lab", "/a/labels")
+    (True, False)
+    >>> path_under("/a/lab", "/a/lab")
+    True
+    """
+    return path == prefix or path.startswith(prefix + "/")
+
+
 def derive_display_name(dir_name: str) -> str:
     """Convert a directory name to a human-readable display name.
 
