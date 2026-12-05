@@ -4,26 +4,29 @@ A per-user app keeps each visitor's files under ``<data root>/<slug>/``. The slu
 must be **injective**: two accounts must never share a directory. Readable
 transforms are not (``a+b@x`` and ``a-b@x`` both become ``a-b_at_x`` once unsafe
 characters are replaced, so one account reads the other's files). :func:`user_slug`
-is the sha256 of the normalised identity: injective in practice, filesystem-safe on
-every OS (lower-case hex, fixed length), and it leaks nothing readable into paths
-or logs.
+is the sha256 hexdigest of the trimmed, lower-cased identity: injective in practice,
+filesystem-safe on every OS (64 lower-case hex digits), and nothing readable leaks
+into paths or logs.
 
-Apps do not need to import this. Under an auth plugin that sets the identity
-(enlace_auth), ``request.state.user_slug`` already holds the slug beside
-``user_email`` / ``user_id``; an app that must also run standalone reads it with
-its own fallback::
+**It is an on-disk format.** Directories already named by it hold users' data, so
+the normalisation and the hash never change: a "better" normalisation (``casefold``,
+NFC) would orphan every existing directory. The input is expected to be canonical
+already (enlace_auth normalises emails before they reach the request state).
 
-    slug = getattr(request.state, "user_slug", None) or my_own_slug(request)
+**Apps need not import it.** The whole rule is one line an app can carry for its
+standalone mode::
 
-Import it when you compute slugs elsewhere (a migration, a CLI): this module needs
-only the standard library.
+    hashlib.sha256(identity.strip().lower().encode()).hexdigest()
+
+The auth plugin is the place to put it in the request state, beside ``user_email``
+(planned for enlace_auth, as ``request.state.user_slug``). Import this module in a
+migration, a CLI, or the plugin itself; the functions use only ``hashlib``, though
+``import enlace.identity`` loads the ``enlace`` package first.
 
 >>> user_slug("Ann@Example.com") == user_slug(" ann@example.com ")
 True
 >>> user_slug("a+b@x.com") != user_slug("a-b@x.com")
 True
->>> len(user_slug("a@x.com")), len(user_slug("a@x.com", hex_digits=32))
-(64, 32)
 """
 
 import hashlib
@@ -31,24 +34,20 @@ from collections.abc import Mapping
 from typing import Any, Optional
 
 #: Request-state keys an auth plugin sets, in the order an identity is taken from:
-#: the email when there is one, else the user id (a shared-password session's
-#: ``"shared"``, an API token's subject...).
+#: the email when there is one, else the user id.
 IDENTITY_STATE_KEYS = ("user_email", "user_id")
 
-#: A full sha256 hexdigest. Shorter is allowed (``hex_digits``) down to
-#: :data:`MIN_SLUG_HEX_DIGITS`: a prefix of a hash is only as collision-free as
-#: its length, and 32 hex digits is 128 bits.
-SLUG_HEX_DIGITS = 64
-MIN_SLUG_HEX_DIGITS = 32
+#: The user id enlace_auth gives every visitor of a shared-password app. It names
+#: a password, not a person, so it gets no per-user directory: everyone who knows
+#: the password would share it (enlace_auth's per-user store refuses it too).
+SHARED_USER_ID = "shared"
 
 
 def normalize_identity(identity: str) -> str:
     """The form two spellings of one identity share: trimmed and lower-cased.
 
-    Emails are compared case-insensitively by every provider enlace signs in with,
-    so ``Ann@x`` and ``ann@x`` are one account and must get one directory.
-    ``str.lower`` (not ``casefold``) keeps the slugs of apps that already hashed
-    ``identity.strip().lower()`` unchanged.
+    Frozen: see the module docstring. ``str.lower`` (not ``casefold``) is what
+    existing directories were hashed with.
 
     >>> normalize_identity("  Ann@Example.COM ")
     'ann@example.com'
@@ -56,32 +55,28 @@ def normalize_identity(identity: str) -> str:
     return identity.strip().lower()
 
 
-def user_slug(identity: str, *, hex_digits: int = SLUG_HEX_DIGITS) -> str:
-    """An injective, filesystem-safe directory name for *identity* (sha256 hex).
+def user_slug(identity: str) -> str:
+    """An injective, filesystem-safe directory name for *identity*: sha256 hex.
 
-    >>> user_slug("a@x.com")[:12]
-    '478abec74305'
+    >>> user_slug("a@x.com")
+    '478abec7430569163161dfea8513b8ce89d05f559456a26e945c66e1fe55a29d'
     """
     if not isinstance(identity, str) or not identity.strip():
         raise ValueError(f"an identity must be a non-empty string, not {identity!r}")
-    if not MIN_SLUG_HEX_DIGITS <= hex_digits <= SLUG_HEX_DIGITS:
-        raise ValueError(
-            f"hex_digits must be {MIN_SLUG_HEX_DIGITS}..{SLUG_HEX_DIGITS} "
-            f"(shorter prefixes of the hash can collide), not {hex_digits}"
-        )
-    digest = hashlib.sha256(normalize_identity(identity).encode("utf-8"))
-    return digest.hexdigest()[:hex_digits]
+    return hashlib.sha256(normalize_identity(identity).encode("utf-8")).hexdigest()
 
 
 def identity_from_state(state: Any) -> Optional[str]:
-    """The identity in a request's state (``user_email``, else ``user_id``), if any.
+    """The person in a request's state (``user_email``, else ``user_id``), if any.
 
     *state* is ``request.state``, an ASGI ``scope["state"]`` dict, or any object
-    or mapping carrying those keys.
+    or mapping carrying those keys. ``None`` when the request is anonymous, or
+    signed in only with a shared password (:data:`SHARED_USER_ID`). A value that
+    is set but not a string is an auth plugin's bug, and raises.
 
-    >>> identity_from_state({"user_email": None, "user_id": "shared"})
-    'shared'
-    >>> identity_from_state({}) is None
+    >>> identity_from_state({"user_email": None, "user_id": "u1"})
+    'u1'
+    >>> identity_from_state({"user_email": None, "user_id": "shared"}) is None
     True
     """
     for key in IDENTITY_STATE_KEYS:
@@ -89,13 +84,17 @@ def identity_from_state(state: Any) -> Optional[str]:
             value = state.get(key)
         else:
             value = getattr(state, key, None)
-        if isinstance(value, str) and value.strip():
-            return value
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise TypeError(f"request state {key!r} must be a str, not {value!r}")
+        if value.strip():
+            return None if value.strip() == SHARED_USER_ID else value
     return None
 
 
-def user_slug_from_state(state: Any, **kwargs) -> Optional[str]:
-    """:func:`user_slug` of the identity in *state*, or ``None`` when anonymous.
+def user_slug_from_state(state: Any) -> Optional[str]:
+    """:func:`user_slug` of the person in *state*, or ``None`` (anonymous, shared).
 
     >>> user_slug_from_state({"user_email": "a@x.com"}) == user_slug("a@x.com")
     True
@@ -103,4 +102,4 @@ def user_slug_from_state(state: Any, **kwargs) -> Optional[str]:
     True
     """
     identity = identity_from_state(state)
-    return None if identity is None else user_slug(identity, **kwargs)
+    return None if identity is None else user_slug(identity)

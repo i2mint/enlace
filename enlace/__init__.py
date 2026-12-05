@@ -46,8 +46,6 @@ except PackageNotFoundError:  # editable install with no metadata, etc.
     __version__ = "0.0.0+local"
 
 __all__ = [
-    "user_slug",
-    "user_slug_from_state",
     "AppAnalyticsConfig",
     "AppConfig",
     "AppImportError",
@@ -81,6 +79,8 @@ __all__ = [
     "run_build",
     "serve",
     "skills_dir",
+    "user_slug",
+    "user_slug_from_state",
     "validate_build",
 ]
 
