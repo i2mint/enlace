@@ -752,6 +752,25 @@ def refresh_updated_at(app: AppConfig, readers: Optional[Mapping[str, Any]]) -> 
     app.updated_at = _updated_at(manifest)
 
 
+def _can_open(app: AppConfig, request: Request) -> bool:
+    """Whether the caller of ``request`` can open ``app``, not only see it listed.
+
+    :func:`enlace.access.can_open_app`, with the auth plugin's shared-pass checker
+    (:data:`enlace.access.SHARED_PASS_STATE_ATTR`) for a ``protected:shared`` app.
+    """
+    from enlace import access
+
+    if app.access != "protected:shared":
+        return _can_access(app, request)
+    checker = getattr(request.app.state, access.SHARED_PASS_STATE_ATTR, None)
+    return access.can_open_app(
+        app.access,
+        getattr(request.state, "user_id", None),
+        getattr(request.state, "user_email", None),
+        shared_pass=access.holds_shared_pass(checker, app.name, request.cookies),
+    )
+
+
 def _can_access(app: AppConfig, request: Request) -> bool:
     """Whether the caller of ``request`` may see ``app`` in /_apps.
 
@@ -929,6 +948,8 @@ def _add_apps_listing_route(
     Each listed app's ``updated_at`` is re-stamped from its *app_metas* reader
     on every request (one ``stat`` per app), so a manifest rewritten while the
     backend runs moves the launcher's "last updated" without a restart (#84).
+    It is ``null`` for an app the caller can see but not open (a
+    ``protected:shared`` app without its password): see :func:`_can_open`.
     The stamp lands on the ``AppConfig``, so ``build_launcher_item`` callers
     elsewhere (the ``enlace_auth`` metadata edit) see it too.
     """
@@ -952,9 +973,12 @@ def _add_apps_listing_route(
             if not _is_listed_for(app, can_edit_meta=can_edit_meta):
                 continue
             refresh_updated_at(app, app_metas)
-            items.append(
-                build_launcher_item(app, config, _overlay_entry(request, app.name))
-            )
+            item = build_launcher_item(app, config, _overlay_entry(request, app.name))
+            if not _can_open(app, request):
+                # Listed (a password-gated app is listed to everyone), but when it
+                # was last deployed is for those who can open it.
+                item["updated_at"] = None
+            items.append(item)
         return {
             "apps": items,
             "user": {"id": user_id, "email": user_email} if user_id else None,
