@@ -974,7 +974,7 @@ def _add_apps_listing_route(
                 continue
             refresh_updated_at(app, app_metas)
             item = build_launcher_item(app, config, _overlay_entry(request, app.name))
-            if not _can_open(app, request):
+            if app.access == "protected:shared" and not _can_open(app, request):
                 # Listed (a password-gated app is listed to everyone), but when it
                 # was last deployed is for those who can open it.
                 item["updated_at"] = None
