@@ -305,6 +305,12 @@ suggested fixes.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.diagnose.register_diagnoser" title="enlace.diagnose.register_diagnoser"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register_diagnoser</span></code></a>(fn)</p></td>
 <td><p>Register a plugin diagnoser <code class="docutils literal notranslate"><span class="pre">(app_dir,</span> <span class="pre">report)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.diagnose.shadowed_module" title="enlace.diagnose.shadowed_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shadowed_module</span></code></a>(directory, *[, search_path])</p></td>
+<td><p>Where a module importable under <em>directory</em>'s name lives, if not in it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.diagnose.shadowing_warning" title="enlace.diagnose.shadowing_warning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shadowing_warning</span></code></a>(directory, app_names, *, ...)</p></td>
+<td><p>The one-line warning for a source dir whose name is an importable module.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -426,6 +432,47 @@ under the enlace platform. Plugin diagnosers registered via the
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.diagnose.shadowed_module">
+<span class="sig-prename descclassname"><span class="pre">enlace.diagnose.</span></span><span class="sig-name descname"><span class="pre">shadowed_module</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">directory</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">search_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/diagnose.html#shadowed_module"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.diagnose.shadowed_module" title="Link to this definition">¶</a></dt>
+<dd><p>Where a module importable under <em>directory</em>’s name lives, if not in it.</p>
+<p>enlace imports an app as <code class="docutils literal notranslate"><span class="pre">&lt;source</span> <span class="pre">dir&gt;.&lt;app</span> <span class="pre">dir&gt;.server</span></code>, with the source
+dir’s parent on <code class="docutils literal notranslate"><span class="pre">sys.path</span></code>: the <em>source dir</em> (the apps container, or the
+parent of an app listed in <code class="docutils literal notranslate"><span class="pre">app_dirs</span></code>) is the top-level package. When that
+directory is named like an installed or standard-library module (an app kept
+in a checkout named after the package it fronts, <code class="docutils literal notranslate"><span class="pre">foo/studio/</span></code>), the regular
+package wins and <code class="docutils literal notranslate"><span class="pre">foo.studio</span></code> is not found; with an <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code> the
+directory shadows the package for the whole process instead, breaking every
+app that imports it. Returns the other module’s origin (a path, or
+<code class="docutils literal notranslate"><span class="pre">&quot;built-in&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the name is free. <em>search_path</em> defaults to
+<code class="docutils literal notranslate"><span class="pre">sys.path</span></code> minus <em>directory</em>’s parent; namespace packages (directories with
+no <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code>) merge with it and are ignored.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span><span class="o">,</span><span class="w"> </span><span class="nn">pathlib</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">shadowed_module</span><span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"json"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+<span class="gp">... </span>    <span class="n">shadowed_module</span><span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"my_unique_dir_xyz"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.diagnose.shadowing_warning">
+<span class="sig-prename descclassname"><span class="pre">enlace.diagnose.</span></span><span class="sig-name descname"><span class="pre">shadowing_warning</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">directory</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">app_names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/diagnose.html#shadowing_warning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.diagnose.shadowing_warning" title="Link to this definition">¶</a></dt>
+<dd><p>The one-line warning for a source dir whose name is an importable module.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article>
@@ -491,6 +538,8 @@ under the enlace platform. Plugin diagnosers registered via the
 <li><a class="reference internal" href="#enlace.diagnose.diagnose_app"><code class="docutils literal notranslate"><span class="pre">diagnose_app()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.diagnose.iter_diagnosers"><code class="docutils literal notranslate"><span class="pre">iter_diagnosers()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.diagnose.register_diagnoser"><code class="docutils literal notranslate"><span class="pre">register_diagnoser()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.diagnose.shadowed_module"><code class="docutils literal notranslate"><span class="pre">shadowed_module()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.diagnose.shadowing_warning"><code class="docutils literal notranslate"><span class="pre">shadowing_warning()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -502,7 +551,7 @@ under the enlace platform. Plugin diagnosers registered via the
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=34772056"></script>
+</div><script src="../_static/documentation_options.js?v=9d375430"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

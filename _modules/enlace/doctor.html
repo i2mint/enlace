@@ -304,6 +304,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.error</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPError</span><span class="p">,</span> <span class="n">URLError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
@@ -430,6 +431,33 @@
                 <span class="p">},</span>
             <span class="p">)</span>
         <span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_app_dir_names</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">PlatformConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Check</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A source dir named like an importable module: its apps cannot load (WARN).</span>
+
+<span class="sd">    One check per source dir (the top-level package enlace imports apps under),</span>
+<span class="sd">    naming the asgi apps imported from it.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.diagnose</span><span class="w"> </span><span class="kn">import</span> <span class="n">shadowed_module</span><span class="p">,</span> <span class="n">shadowing_warning</span>
+
+    <span class="n">apps_by_dir</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">app</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">apps</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">app</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="s2">"asgi"</span> <span class="ow">and</span> <span class="n">app</span><span class="o">.</span><span class="n">entry_module_path</span> <span class="ow">and</span> <span class="n">app</span><span class="o">.</span><span class="n">source_dir</span><span class="p">:</span>
+            <span class="n">apps_by_dir</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">app</span><span class="o">.</span><span class="n">source_dir</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">app</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Check</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">directory</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">apps_by_dir</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">origin</span> <span class="o">=</span> <span class="n">shadowed_module</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Check</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"import_root:</span><span class="si">{</span><span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">WARN</span><span class="p">,</span>
+                    <span class="n">shadowing_warning</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">),</span>
+                    <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"module_origin"</span><span class="p">:</span> <span class="n">origin</span><span class="p">,</span> <span class="s2">"apps"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">names</span><span class="p">)},</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
     <span class="k">return</span> <span class="n">out</span>
 
 
@@ -768,6 +796,7 @@
     <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_check_app_imports</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
     <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_check_frontend_dirs</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
     <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_check_data_mounts</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
+    <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">check_app_dir_names</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
     <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_check_unknown_tables</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
     <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_check_app_identity</span><span class="p">(</span><span class="n">config</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">fn</span> <span class="ow">in</span> <span class="n">extra_static_checks</span><span class="p">:</span>
@@ -838,7 +867,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=34772056"></script>
+</div><script src="../../_static/documentation_options.js?v=9d375430"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

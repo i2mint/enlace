@@ -286,15 +286,87 @@
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">importlib.machinery</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">json_module</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enum</span><span class="w"> </span><span class="kn">import</span> <span class="n">Enum</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="n">_logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"enlace.diagnose"</span><span class="p">)</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># App-dir names that collide with importable packages</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="shadowed_module">
+<a class="viewcode-back" href="../../_autosummary/enlace.diagnose.html#enlace.shadowed_module">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shadowed_module</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">search_path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Where a module importable under *directory*'s name lives, if not in it.</span>
+
+<span class="sd">    enlace imports an app as ``&lt;source dir&gt;.&lt;app dir&gt;.server``, with the source</span>
+<span class="sd">    dir's parent on ``sys.path``: the *source dir* (the apps container, or the</span>
+<span class="sd">    parent of an app listed in ``app_dirs``) is the top-level package. When that</span>
+<span class="sd">    directory is named like an installed or standard-library module (an app kept</span>
+<span class="sd">    in a checkout named after the package it fronts, ``foo/studio/``), the regular</span>
+<span class="sd">    package wins and ``foo.studio`` is not found; with an ``__init__.py`` the</span>
+<span class="sd">    directory shadows the package for the whole process instead, breaking every</span>
+<span class="sd">    app that imports it. Returns the other module's origin (a path, or</span>
+<span class="sd">    ``"built-in"``), or ``None`` when the name is free. *search_path* defaults to</span>
+<span class="sd">    ``sys.path`` minus *directory*'s parent; namespace packages (directories with</span>
+<span class="sd">    no ``__init__.py``) merge with it and are ignored.</span>
+
+<span class="sd">    &gt;&gt;&gt; import tempfile, pathlib</span>
+<span class="sd">    &gt;&gt;&gt; with tempfile.TemporaryDirectory() as d:</span>
+<span class="sd">    ...     shadowed_module(pathlib.Path(d) / "json") is not None</span>
+<span class="sd">    ...     shadowed_module(pathlib.Path(d) / "my_unique_dir_xyz") is None</span>
+<span class="sd">    True</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">directory</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">directory</span><span class="o">.</span><span class="n">name</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">isidentifier</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">builtin_module_names</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"built-in"</span>
+    <span class="k">if</span> <span class="n">search_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">directory</span><span class="o">.</span><span class="n">parent</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_is_parent</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">entry</span> <span class="ow">or</span> <span class="s2">"."</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="n">parent</span>
+            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="n">search_path</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_parent</span><span class="p">(</span><span class="n">p</span><span class="p">)]</span>
+    <span class="n">spec</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">machinery</span><span class="o">.</span><span class="n">PathFinder</span><span class="o">.</span><span class="n">find_spec</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">search_path</span><span class="p">)</span>
+    <span class="n">origin</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"origin"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">origin</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"namespace"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">Path</span><span class="p">(</span><span class="n">origin</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">is_relative_to</span><span class="p">(</span><span class="n">directory</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">origin</span></div>
+
+
+
+<div class="viewcode-block" id="shadowing_warning">
+<a class="viewcode-back" href="../../_autosummary/enlace.diagnose.html#enlace.shadowing_warning">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shadowing_warning</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="n">app_names</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">origin</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one-line warning for a source dir whose name is an importable module."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
+    <span class="n">apps</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">app_names</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: the directory </span><span class="si">{</span><span class="n">apps</span><span class="si">}</span><span class="s2"> is imported from is also an importable "</span>
+        <span class="sa">f</span><span class="s2">"module (</span><span class="si">{</span><span class="n">origin</span><span class="si">}</span><span class="s2">), and enlace imports apps as </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.&lt;app&gt;.server, so "</span>
+        <span class="s2">"one shadows the other. Rename that directory, or move the app into one "</span>
+        <span class="s2">"whose name is free."</span>
+    <span class="p">)</span></div>
+
+
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="c1"># Data structures</span>
@@ -1699,7 +1771,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=34772056"></script>
+</div><script src="../../_static/documentation_options.js?v=9d375430"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

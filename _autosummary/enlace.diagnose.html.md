@@ -24,10 +24,12 @@ enlace diagnose /path/to/my_app --json
 
 ### Functions
 
-| [`diagnose_app`](#enlace.diagnose.diagnose_app)(app_dir, \*[, app_name])   | Diagnose an app directory for enlace compatibility.               |
-|------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
-| [`iter_diagnosers`](#enlace.diagnose.iter_diagnosers)()                       | All registered plugin diagnosers (after a lazy entry-point scan). |
-| [`register_diagnoser`](#enlace.diagnose.register_diagnoser)(fn)                  | Register a plugin diagnoser `(app_dir, report) -> None`.          |
+| [`diagnose_app`](#enlace.diagnose.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                       |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`iter_diagnosers`](#enlace.diagnose.iter_diagnosers)()                                | All registered plugin diagnosers (after a lazy entry-point scan).         |
+| [`register_diagnoser`](#enlace.diagnose.register_diagnoser)(fn)                           | Register a plugin diagnoser `(app_dir, report) -> None`.                  |
+| [`shadowed_module`](#enlace.diagnose.shadowed_module)(directory, \*[, search_path])    | Where a module importable under *directory*'s name lives, if not in it.   |
+| [`shadowing_warning`](#enlace.diagnose.shadowing_warning)(directory, app_names, \*, ...) | The one-line warning for a source dir whose name is an importable module. |
 
 ### Classes
 
@@ -108,3 +110,38 @@ Idempotent: registering the same callable twice is a no-op.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### enlace.diagnose.shadowed_module(directory, , search_path=None)
+
+Where a module importable under *directory*’s name lives, if not in it.
+
+enlace imports an app as `<source dir>.<app dir>.server`, with the source
+dir’s parent on `sys.path`: the *source dir* (the apps container, or the
+parent of an app listed in `app_dirs`) is the top-level package. When that
+directory is named like an installed or standard-library module (an app kept
+in a checkout named after the package it fronts, `foo/studio/`), the regular
+package wins and `foo.studio` is not found; with an `__init__.py` the
+directory shadows the package for the whole process instead, breaking every
+app that imports it. Returns the other module’s origin (a path, or
+`"built-in"`), or `None` when the name is free. *search_path* defaults to
+`sys.path` minus *directory*’s parent; namespace packages (directories with
+no `__init__.py`) merge with it and are ignored.
+
+```pycon
+>>> import tempfile, pathlib
+>>> with tempfile.TemporaryDirectory() as d:
+...     shadowed_module(pathlib.Path(d) / "json") is not None
+...     shadowed_module(pathlib.Path(d) / "my_unique_dir_xyz") is None
+True
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### enlace.diagnose.shadowing_warning(directory, app_names, , origin)
+
+The one-line warning for a source dir whose name is an importable module.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

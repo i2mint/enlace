@@ -11,6 +11,8 @@ enlace.diagnose
       diagnose_app
       iter_diagnosers
       register_diagnoser
+      shadowed_module
+      shadowing_warning
    
    .. rubric:: Classes
 

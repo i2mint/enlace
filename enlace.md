@@ -1,4 +1,4 @@
-> built 2026-12-05 15:15 UTC from b6c59c2 (main) · enlace 0.1.82. Details: build_info.json
+> built 2026-12-05 15:20 UTC from fac9159 (main) · enlace 0.1.83. Details: build_info.json
 
 # index.html.md
 
@@ -2437,10 +2437,12 @@ enlace diagnose /path/to/my_app --json
 
 ### Functions
 
-| [`diagnose_app`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.diagnose_app)(app_dir, \*[, app_name])   | Diagnose an app directory for enlace compatibility.               |
-|------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
-| [`iter_diagnosers`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.iter_diagnosers)()                       | All registered plugin diagnosers (after a lazy entry-point scan). |
-| [`register_diagnoser`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.register_diagnoser)(fn)                  | Register a plugin diagnoser `(app_dir, report) -> None`.          |
+| [`diagnose_app`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.diagnose_app)(app_dir, \*[, app_name])            | Diagnose an app directory for enlace compatibility.                       |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`iter_diagnosers`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.iter_diagnosers)()                                | All registered plugin diagnosers (after a lazy entry-point scan).         |
+| [`register_diagnoser`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.register_diagnoser)(fn)                           | Register a plugin diagnoser `(app_dir, report) -> None`.                  |
+| [`shadowed_module`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.shadowed_module)(directory, \*[, search_path])    | Where a module importable under *directory*'s name lives, if not in it.   |
+| [`shadowing_warning`](_autosummary/enlace.diagnose.html.md#enlace.diagnose.shadowing_warning)(directory, app_names, \*, ...) | The one-line warning for a source dir whose name is an importable module. |
 
 ### Classes
 
@@ -2521,6 +2523,41 @@ Idempotent: registering the same callable twice is a no-op.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### enlace.diagnose.shadowed_module(directory, , search_path=None)
+
+Where a module importable under *directory*’s name lives, if not in it.
+
+enlace imports an app as `<source dir>.<app dir>.server`, with the source
+dir’s parent on `sys.path`: the *source dir* (the apps container, or the
+parent of an app listed in `app_dirs`) is the top-level package. When that
+directory is named like an installed or standard-library module (an app kept
+in a checkout named after the package it fronts, `foo/studio/`), the regular
+package wins and `foo.studio` is not found; with an `__init__.py` the
+directory shadows the package for the whole process instead, breaking every
+app that imports it. Returns the other module’s origin (a path, or
+`"built-in"`), or `None` when the name is free. *search_path* defaults to
+`sys.path` minus *directory*’s parent; namespace packages (directories with
+no `__init__.py`) merge with it and are ignored.
+
+```pycon
+>>> import tempfile, pathlib
+>>> with tempfile.TemporaryDirectory() as d:
+...     shadowed_module(pathlib.Path(d) / "json") is not None
+...     shadowed_module(pathlib.Path(d) / "my_unique_dir_xyz") is None
+True
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### enlace.diagnose.shadowing_warning(directory, app_names, , origin)
+
+The one-line warning for a source dir whose name is an importable module.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/enlace.discover.html.md
@@ -5642,18 +5679,16 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:15 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b"><code>b6c59c2</code></a> on branch <code>main</code>, for **enlace 0.1.82** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:20 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/fac9159df26333ffbf14fa6e1e2f297c32c09c67"><code>fac9159</code></a> on branch <code>main</code>, for **enlace 0.1.83** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.82) is behind the latest release on PyPI (0.1.83): `pip install enlace` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b"><code>b6c59c2a93006c7da52008ecd6f57f3e119bad3b</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/fac9159df26333ffbf14fa6e1e2f297c32c09c67"><code>fac9159df26333ffbf14fa6e1e2f297c32c09c67</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5664,9 +5699,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47535003332">47535003332</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47535488624">47535488624</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b6c59c2a93006c7da52008ecd6f57f3e119bad3b</code> (in the history of the built commit) |
+| Event commit | <code>fac9159df26333ffbf14fa6e1e2f297c32c09c67</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5691,13 +5726,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.83/">0.1.83</a>, newer than the documented version (0.1.82).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.83/">0.1.83</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout b6c59c2a93006c7da52008ecd6f57f3e119bad3b
+git checkout fac9159df26333ffbf14fa6e1e2f297c32c09c67
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T15:15:43Z",
+  "built_at": "2026-12-05T15:20:38Z",
   "package": {
     "name": "enlace",
-    "version": "0.1.82",
+    "version": "0.1.83",
     "display_name": "enlace",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b6c59c2a93006c7da52008ecd6f57f3e119bad3b",
-    "short_commit": "b6c59c2",
+    "commit": "fac9159df26333ffbf14fa6e1e2f297c32c09c67",
+    "short_commit": "fac9159",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/enlace",
-    "commit_url": "https://github.com/i2mint/enlace/commit/b6c59c2a93006c7da52008ecd6f57f3e119bad3b",
+    "commit_url": "https://github.com/i2mint/enlace/commit/fac9159df26333ffbf14fa6e1e2f297c32c09c67",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/enlace",
-    "sha": "b6c59c2a93006c7da52008ecd6f57f3e119bad3b",
+    "sha": "fac9159df26333ffbf14fa6e1e2f297c32c09c67",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47535003332",
-    "run_url": "https://github.com/i2mint/enlace/actions/runs/47535003332",
+    "run_id": "47535488624",
+    "run_url": "https://github.com/i2mint/enlace/actions/runs/47535488624",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,18 @@
   },
   "site": {
     "modules_documented": 27,
-    "objects_documented": 368
+    "objects_documented": 370
   },
   "pypi": {
     "checked": true,
     "latest": "0.1.83",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout b6c59c2a93006c7da52008ecd6f57f3e119bad3b\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout fac9159df26333ffbf14fa6e1e2f297c32c09c67\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.1.82) is behind the latest release on PyPI (0.1.83): `pip install enlace` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
