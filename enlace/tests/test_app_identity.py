@@ -81,3 +81,23 @@ def test_package_page_app_is_judged_on_its_shell_not_crashed(tmp_path, monkeypat
     gaps = identity_gaps(PlatformConfig(apps=[app]))["demo"]
     assert "title" not in gaps and "theme-color" not in gaps
     assert "og-image" in gaps
+
+
+def test_an_svg_favicon_beside_a_512_png_leaves_no_gap(tmp_path):
+    """#119: the vector favicon must not displace the page's 512px PNG."""
+    head = '<link rel="icon" href="icon.svg" type="image/svg+xml" />' + _FULL_HEAD
+    app = _app(tmp_path, head=head)
+    (app.frontend_dir / "icon.svg").write_text("<svg/>")
+    (app.frontend_dir / "icon.png").write_bytes(_png((512, 512)))
+    app = _app_rediscover(tmp_path)
+    assert app.icon == "frontend/icon.png"
+    assert identity_gaps(PlatformConfig(apps=[app])) == {}
+
+
+def test_an_svg_still_beats_a_small_png(tmp_path):
+    """No raster can make every rendition: the SVG scales for the launcher."""
+    head = '<link rel="icon" href="icon.svg">' + _FULL_HEAD
+    app = _app(tmp_path, head=head)
+    (app.frontend_dir / "icon.svg").write_text("<svg/>")
+    (app.frontend_dir / "icon.png").write_bytes(_png((180, 180)))
+    assert _app_rediscover(tmp_path).icon == "frontend/icon.svg"

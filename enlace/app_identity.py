@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Optional
 
 from enlace.app_icons import has_own_pages, is_raster, resolve_app_icon
-from enlace.appmeta import _HeadParser
+from enlace.appmeta import MIN_RASTER_ICON_PX, _HeadParser
 
 #: Smallest PNG source that renders crisply at the largest manifest size.
-MIN_ICON_PX = 512
+MIN_ICON_PX = MIN_RASTER_ICON_PX
 
 #: code -> what the app owes (the SSOT; docs and skills point here).
 CHECKLIST: dict[str, str] = {
@@ -30,7 +30,10 @@ CHECKLIST: dict[str, str] = {
     "description": '<meta name="description"> (or description in app.toml)',
     "theme-color": '<meta name="theme-color">',
     "og-image": '<meta property="og:image"> (social preview PNG)',
-    "icon-png": "a raster icon (platform cuts favicon, apple-touch 180)",
+    "icon-png": (
+        "a raster icon (platform cuts favicon, apple-touch 180); an SVG cannot be"
+        f" cut, so declare a PNG >= {MIN_ICON_PX}px beside it"
+    ),
     "icon-512": f"a PNG source icon >= {MIN_ICON_PX}px wide (manifest 512)",
 }
 
