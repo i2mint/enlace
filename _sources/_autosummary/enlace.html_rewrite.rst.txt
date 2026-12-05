@@ -10,5 +10,6 @@ enlace.html\_rewrite
    
       header_value
       inject_into_head
+      is_html_document
       rewrite_html_response
    

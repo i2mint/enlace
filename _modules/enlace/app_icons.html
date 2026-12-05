@@ -301,7 +301,12 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">enlace.html_rewrite</span><span class="w"> </span><span class="kn">import</span> <span class="n">HEAD_CLOSE_RE</span><span class="p">,</span> <span class="n">inject_into_head</span><span class="p">,</span> <span class="n">rewrite_html_response</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enlace.html_rewrite</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">HEAD_CLOSE_RE</span><span class="p">,</span>
+    <span class="n">inject_into_head</span><span class="p">,</span>
+    <span class="n">is_html_document</span><span class="p">,</span>
+    <span class="n">rewrite_html_response</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">url_path</span>
 
 <span class="c1"># favicon (32), apple-touch-icon (180), manifest (192, 512 — Chrome's install bar).</span>
@@ -634,6 +639,8 @@
         <span class="n">overlay</span> <span class="o">=</span> <span class="n">overlay_entry</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">app</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">rewrite</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">is_html_document</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">body</span>  <span class="c1"># a fragment a page inserts: it has no head (#110)</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">icon</span> <span class="o">=</span> <span class="n">resolve_app_icon</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config</span><span class="p">,</span> <span class="n">overlay</span><span class="p">,</span> <span class="n">token_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
                 <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">replace</span> <span class="o">=</span> <span class="n">icon_source</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_config</span><span class="p">,</span> <span class="n">overlay</span><span class="p">)</span>
@@ -708,7 +715,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9d375430"></script>
+</div><script src="../../_static/documentation_options.js?v=75141580"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

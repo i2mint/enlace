@@ -291,9 +291,12 @@ middleware, so it sees and edits uncompressed bytes.</p>
 <td><p>Return the first matching header value (case-insensitive), or None.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.html_rewrite.inject_into_head" title="enlace.html_rewrite.inject_into_head"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inject_into_head</span></code></a>(body, snippet)</p></td>
-<td><p>Insert <code class="docutils literal notranslate"><span class="pre">snippet</span></code> into <code class="docutils literal notranslate"><span class="pre">body</span></code> just before <code class="docutils literal notranslate"><span class="pre">&lt;/head&gt;</span></code>.</p></td>
+<td><p>Insert <code class="docutils literal notranslate"><span class="pre">snippet</span></code> into the head of the HTML document <code class="docutils literal notranslate"><span class="pre">body</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.html_rewrite.rewrite_html_response" title="enlace.html_rewrite.rewrite_html_response"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewrite_html_response</span></code></a>(app, scope, receive, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.html_rewrite.is_html_document" title="enlace.html_rewrite.is_html_document"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_html_document</span></code></a>(body)</p></td>
+<td><p>Whether <em>body</em> is a whole HTML document, not a fragment of one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.html_rewrite.rewrite_html_response" title="enlace.html_rewrite.rewrite_html_response"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewrite_html_response</span></code></a>(app, scope, receive, ...)</p></td>
 <td><p>Run <code class="docutils literal notranslate"><span class="pre">app</span></code>, passing any <code class="docutils literal notranslate"><span class="pre">text/html</span></code> response body through <code class="docutils literal notranslate"><span class="pre">rewrite</span></code>.</p></td>
 </tr>
 </tbody>
@@ -313,12 +316,42 @@ middleware, so it sees and edits uncompressed bytes.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="enlace.html_rewrite.inject_into_head">
 <span class="sig-prename descclassname"><span class="pre">enlace.html_rewrite.</span></span><span class="sig-name descname"><span class="pre">inject_into_head</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">snippet</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/html_rewrite.html#inject_into_head"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.html_rewrite.inject_into_head" title="Link to this definition">¶</a></dt>
-<dd><p>Insert <code class="docutils literal notranslate"><span class="pre">snippet</span></code> into <code class="docutils literal notranslate"><span class="pre">body</span></code> just before <code class="docutils literal notranslate"><span class="pre">&lt;/head&gt;</span></code>.</p>
-<p>Falls back to just after an opening <code class="docutils literal notranslate"><span class="pre">&lt;head</span> <span class="pre">...&gt;</span></code> tag, then to
-prepending — so even malformed HTML still carries the tags.</p>
+<dd><p>Insert <code class="docutils literal notranslate"><span class="pre">snippet</span></code> into the head of the HTML document <code class="docutils literal notranslate"><span class="pre">body</span></code>.</p>
+<p>Just before <code class="docutils literal notranslate"><span class="pre">&lt;/head&gt;</span></code>; else just after <code class="docutils literal notranslate"><span class="pre">&lt;head</span> <span class="pre">...&gt;</span></code>; else, for a
+document whose head is implied, just after <code class="docutils literal notranslate"><span class="pre">&lt;html</span> <span class="pre">...&gt;</span></code>, before
+<code class="docutils literal notranslate"><span class="pre">&lt;body</span> <span class="pre">...&gt;</span></code>, or after the doctype (never before it, which would put the
+page in quirks mode). A fragment (no such tag, see <a class="reference internal" href="#enlace.html_rewrite.is_html_document" title="enlace.html_rewrite.is_html_document"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_html_document()</span></code></a>)
+comes back unchanged: it has no head, and its tags would land in the body of
+whatever page inserts it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">inject_into_head</span><span class="p">(</span><span class="sa">b</span><span class="s2">"&lt;!doctype html&gt;&lt;p&gt;x"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"&lt;meta&gt;"</span><span class="p">)</span>
+<span class="go">b'&lt;!doctype html&gt;&lt;meta&gt;&lt;p&gt;x'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">inject_into_head</span><span class="p">(</span><span class="sa">b</span><span class="s2">"&lt;section&gt;x&lt;/section&gt;"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"&lt;meta&gt;"</span><span class="p">)</span>
+<span class="go">b'&lt;section&gt;x&lt;/section&gt;'</span>
+</pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.html_rewrite.is_html_document">
+<span class="sig-prename descclassname"><span class="pre">enlace.html_rewrite.</span></span><span class="sig-name descname"><span class="pre">is_html_document</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/html_rewrite.html#is_html_document"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.html_rewrite.is_html_document" title="Link to this definition">¶</a></dt>
+<dd><p>Whether <em>body</em> is a whole HTML document, not a fragment of one.</p>
+<p>A document has a doctype, or an <code class="docutils literal notranslate"><span class="pre">&lt;html&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;body&gt;</span></code> tag. A
+fragment (<code class="docutils literal notranslate"><span class="pre">&lt;section&gt;...&lt;/section&gt;</span></code>, fetched and inserted by a page’s own
+script) has none, and head tags added to it would land in the page’s body.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">is_html_document</span><span class="p">(</span><span class="sa">b</span><span class="s2">"&lt;!doctype html&gt;&lt;title&gt;t&lt;/title&gt;"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_html_document</span><span class="p">(</span><span class="sa">b</span><span class="s2">"&lt;section&gt;&lt;h2&gt;Guide&lt;/h2&gt;&lt;/section&gt;"</span><span class="p">)</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -393,6 +426,7 @@ sent with a corrected <code class="docutils literal notranslate"><span class="pr
 <li><a class="reference internal" href="#">enlace.html_rewrite</a><ul>
 <li><a class="reference internal" href="#enlace.html_rewrite.header_value"><code class="docutils literal notranslate"><span class="pre">header_value()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.html_rewrite.inject_into_head"><code class="docutils literal notranslate"><span class="pre">inject_into_head()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.html_rewrite.is_html_document"><code class="docutils literal notranslate"><span class="pre">is_html_document()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.html_rewrite.rewrite_html_response"><code class="docutils literal notranslate"><span class="pre">rewrite_html_response()</span></code></a></li>
 </ul>
 </li>
@@ -405,7 +439,7 @@ sent with a corrected <code class="docutils literal notranslate"><span class="pr
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=9d375430"></script>
+</div><script src="../_static/documentation_options.js?v=75141580"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

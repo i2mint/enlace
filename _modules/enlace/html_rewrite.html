@@ -283,24 +283,62 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="n">HEAD_CLOSE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;/head\s*&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
-<span class="n">HEAD_OPEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;head[^&gt;]*&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">HEAD_OPEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;head(?:\s[^&gt;]*)?&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">HTML_OPEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;html(?:\s[^&gt;]*)?&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">BODY_OPEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;body(?:\s[^&gt;]*)?&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">DOCTYPE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"&lt;!doctype[^&gt;]*&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="is_html_document">
+<a class="viewcode-back" href="../../_autosummary/enlace.html_rewrite.html#enlace.html_rewrite.is_html_document">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_html_document</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *body* is a whole HTML document, not a fragment of one.</span>
+
+<span class="sd">    A document has a doctype, or an ``&lt;html&gt;``, ``&lt;head&gt;`` or ``&lt;body&gt;`` tag. A</span>
+<span class="sd">    fragment (``&lt;section&gt;...&lt;/section&gt;``, fetched and inserted by a page's own</span>
+<span class="sd">    script) has none, and head tags added to it would land in the page's body.</span>
+
+<span class="sd">    &gt;&gt;&gt; is_html_document(b"&lt;!doctype html&gt;&lt;title&gt;t&lt;/title&gt;")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; is_html_document(b"&lt;section&gt;&lt;h2&gt;Guide&lt;/h2&gt;&lt;/section&gt;")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">rx</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">rx</span> <span class="ow">in</span> <span class="p">(</span><span class="n">HEAD_CLOSE_RE</span><span class="p">,</span> <span class="n">HEAD_OPEN_RE</span><span class="p">,</span> <span class="n">HTML_OPEN_RE</span><span class="p">,</span> <span class="n">BODY_OPEN_RE</span><span class="p">,</span> <span class="n">DOCTYPE_RE</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="inject_into_head">
 <a class="viewcode-back" href="../../_autosummary/enlace.html_rewrite.html#enlace.html_rewrite.inject_into_head">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">inject_into_head</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">snippet</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Insert ``snippet`` into ``body`` just before ``&lt;/head&gt;``.</span>
+<span class="w">    </span><span class="sd">"""Insert ``snippet`` into the head of the HTML document ``body``.</span>
 
-<span class="sd">    Falls back to just after an opening ``&lt;head ...&gt;`` tag, then to</span>
-<span class="sd">    prepending — so even malformed HTML still carries the tags.</span>
+<span class="sd">    Just before ``&lt;/head&gt;``; else just after ``&lt;head ...&gt;``; else, for a</span>
+<span class="sd">    document whose head is implied, just after ``&lt;html ...&gt;``, before</span>
+<span class="sd">    ``&lt;body ...&gt;``, or after the doctype (never before it, which would put the</span>
+<span class="sd">    page in quirks mode). A fragment (no such tag, see :func:`is_html_document`)</span>
+<span class="sd">    comes back unchanged: it has no head, and its tags would land in the body of</span>
+<span class="sd">    whatever page inserts it.</span>
+
+<span class="sd">    &gt;&gt;&gt; inject_into_head(b"&lt;!doctype html&gt;&lt;p&gt;x", b"&lt;meta&gt;")</span>
+<span class="sd">    b'&lt;!doctype html&gt;&lt;meta&gt;&lt;p&gt;x'</span>
+<span class="sd">    &gt;&gt;&gt; inject_into_head(b"&lt;section&gt;x&lt;/section&gt;", b"&lt;meta&gt;")</span>
+<span class="sd">    b'&lt;section&gt;x&lt;/section&gt;'</span>
 <span class="sd">    """</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">HEAD_CLOSE_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">body</span><span class="p">[:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span> <span class="o">+</span> <span class="n">snippet</span> <span class="o">+</span> <span class="n">body</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="p">:]</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">HEAD_OPEN_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">body</span><span class="p">[:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()]</span> <span class="o">+</span> <span class="n">snippet</span> <span class="o">+</span> <span class="n">body</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span>
-    <span class="k">return</span> <span class="n">snippet</span> <span class="o">+</span> <span class="n">body</span></div>
+    <span class="k">for</span> <span class="n">rx</span><span class="p">,</span> <span class="n">at_end</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">HEAD_CLOSE_RE</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">HEAD_OPEN_RE</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">HTML_OPEN_RE</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">BODY_OPEN_RE</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">DOCTYPE_RE</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">rx</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="k">if</span> <span class="n">at_end</span> <span class="k">else</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">body</span><span class="p">[:</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">snippet</span> <span class="o">+</span> <span class="n">body</span><span class="p">[</span><span class="n">i</span><span class="p">:]</span>
+    <span class="k">return</span> <span class="n">body</span></div>
 
 
 
@@ -398,7 +436,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=9d375430"></script>
+</div><script src="../../_static/documentation_options.js?v=75141580"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
