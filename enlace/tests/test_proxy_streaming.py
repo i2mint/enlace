@@ -127,7 +127,9 @@ def test_client_disconnect_mid_body_never_completes_the_upstream_request():
     from enlace.proxy import ClientDisconnected
 
     sent, error = _drive(
-        _scripted_proxy(recorder), messages, headers=[(b"transfer-encoding", b"chunked")]
+        _scripted_proxy(recorder),
+        messages,
+        headers=[(b"transfer-encoding", b"chunked")],
     )
     assert isinstance(error, ClientDisconnected)
     assert not recorder.requests  # the upstream transport never saw a complete body
@@ -162,8 +164,14 @@ def test_cap_firing_mid_stream_surfaces_after_the_upstream_got_bytes():
     async def send(message):
         pass
 
-    scope = {"type": "http", "method": "POST", "path": "/", "raw_path": b"/",
-             "query_string": b"", "headers": [(b"transfer-encoding", b"chunked")]}
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "raw_path": b"/",
+        "query_string": b"",
+        "headers": [(b"transfer-encoding", b"chunked")],
+    }
     with pytest.raises(_BodyTooLarge):
         asyncio.run(proxy(scope, receive, send))
     assert got == [b"x" * 10]  # the upstream was already receiving
