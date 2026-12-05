@@ -26,6 +26,7 @@ from enlace.build import BuildResult, run_build, validate_build
 from enlace.compose import EnlaceConfigError, Plugin, build_backend, create_app
 from enlace.diagnose import DiagnosticReport, Issue, diagnose_app
 from enlace.discover import ConventionDiscoverer, discover_apps
+from enlace.identity import user_slug, user_slug_from_state
 from enlace.manifest import (
     MANIFEST_SCHEMA_VERSION,
     DeployHeadersMiddleware,
@@ -78,6 +79,8 @@ __all__ = [
     "run_build",
     "serve",
     "skills_dir",
+    "user_slug",
+    "user_slug_from_state",
     "validate_build",
 ]
 
