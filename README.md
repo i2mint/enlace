@@ -416,7 +416,7 @@ trusted_proxies = ["127.0.0.1", "::1"]
 
 Without `trusted_proxies`, the ASGI peer address is used as is: behind a proxy that is the proxy's own address (unless the server already resolves forwarded headers), so every client would share one bucket. Paths are normalised before matching, a `GET` rule also covers `HEAD`, CORS preflights are never counted, and a websocket handshake over the limit is closed with code 1008. Buckets live in memory per process, so N workers allow up to N times the declared rate: it bounds abuse rather than enforcing an exact quota. `enlace.ratelimit.RateLimitMiddleware(make_limiter=...)` is the seam for a shared limiter: `make_limiter=lambda rate: RedisLimiter(client, rate)` (with the `enlace[redis]` extra) gives one count across every worker and host, each rule keeping its own count.
 
-The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace's middleware; heed's public feedback endpoint uses them.
+The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `MappingSlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace's middleware; heed's public feedback endpoint uses them. `MappingSlidingWindowLimiter(rate, store)` keeps its sliding window in any `MutableMapping`, so worker processes sharing a file store on one host share one count with no server to run (a refused request still counts, which suits security budgets such as code guessing); `RedisLimiter` is its replacement across hosts.
 
 ### Response headers and cross-origin isolation
 

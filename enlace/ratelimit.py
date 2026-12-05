@@ -45,8 +45,10 @@ shares the proxy's address, and one abusive client exhausts everyone's bucket.
 beyond the standard library, so other services use them directly (``heed``'s
 public ingest endpoint does): :func:`client_address` + :func:`bucket_key` say
 who the client is, and any :class:`Limiter` -- :class:`TokenBucketLimiter`,
-:class:`SlidingWindowLimiter`, or :class:`RedisLimiter` (one count shared by every
-worker and host; needs the ``[redis]`` extra) -- says whether it may proceed. To
+:class:`SlidingWindowLimiter`, :class:`MappingSlidingWindowLimiter` (one count
+shared by every worker that shares its ``MutableMapping``, e.g. a file store on one
+host, no server needed), or :class:`RedisLimiter` (one count shared by every worker
+and host; needs the ``[redis]`` extra) -- says whether it may proceed. To
 share enlace's own limits across workers, pass the Redis one to the seam::
 
     RateLimitMiddleware(app, rules=rules, make_limiter=lambda rate: RedisLimiter(
@@ -59,6 +61,7 @@ client), so one shared client never mixes two rules' counts.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import inspect
 import ipaddress
 import json
@@ -69,7 +72,7 @@ import re
 import threading
 import time
 from collections import OrderedDict, deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -103,6 +106,10 @@ DEFAULT_SWEEP_BATCH = 1024
 #: What the Redis limiter does while Redis is failing: ask its ``fallback``, or
 #: refuse (``"deny"``, fail closed) or admit (``"allow"``, fail open) every request.
 REDIS_ERROR_POLICIES = ("fallback", "deny", "allow")
+#: The mapping limiter sweeps its stale keys once every this many requests...
+DEFAULT_MAPPING_SWEEP_EVERY = 200
+#: ...examining at most this many keys, so a sweep of a large store stays cheap.
+DEFAULT_MAPPING_SWEEP_LIMIT = 500
 #: IPv6 clients are grouped by this prefix: one host usually owns a whole /64.
 DEFAULT_IPV6_PREFIX = 64
 #: Connect/read timeout of the Redis limiter: a hung Redis costs at most this long.
@@ -628,6 +635,105 @@ class SlidingWindowLimiter(_BoundedKeys, _AllowMixin):
             if new:
                 self._admitted(hits, now)
             return 0.0
+
+
+class MappingSlidingWindowLimiter(_AllowMixin):
+    """Sliding window in any ``MutableMapping``: one count per store, not per process.
+
+    Give it a store several worker processes share (a file-backed mapping on one
+    disk, a ``dol`` store) and the limit holds across all of them, with no server to
+    run; a plain ``dict`` (the default) serves one process. :class:`RedisLimiter` is
+    the drop-in replacement once there is more than one host.
+
+    Built for security budgets (guessing a code, sending mail), so it differs from
+    :class:`SlidingWindowLimiter` in two ways. A refused request is still recorded:
+    a client that keeps hammering stays refused instead of getting one more through
+    each time an old hit ages out, and the wait returned is until the window holds
+    fewer than ``rate.limit`` of its hits. And with a store shared between
+    processes the read-modify-write is not atomic, so concurrent requests can see
+    the same count: the limit is approximate by a few hits, which suits a rate
+    limit, never a hard cap (count attempts with a real counter for that).
+
+    The store maps a hashed key, prefixed with ``namespace`` and the rate (so two
+    limiters with different rates can share one store), to the key's last
+    ``rate.limit`` hit times (wall clock, comparable across processes). Every
+    ``sweep_every`` requests it deletes up to ``sweep_limit`` of its own keys with no
+    hit left in the window. A damaged entry counts as empty and an unwritable store
+    admits, rather than raising.
+
+    >>> now = [0.0]
+    >>> lim = MappingSlidingWindowLimiter(Rate(2, 60), clock=lambda: now[0])
+    >>> [lim.allow("ip:1") for _ in range(3)]
+    [True, True, False]
+    >>> now[0] = 61.0
+    >>> lim.acquire("ip:1")  # the refused hit at 0 counted: one of three is left
+    0.0
+    """
+
+    def __init__(
+        self,
+        rate: Rate,
+        store: MutableMapping | None = None,
+        *,
+        namespace: str = "",
+        clock: Callable[[], float] = time.time,
+        sweep_every: int = DEFAULT_MAPPING_SWEEP_EVERY,
+        sweep_limit: int = DEFAULT_MAPPING_SWEEP_LIMIT,
+        blocking: bool = True,
+    ):
+        self.rate = rate
+        self.store = {} if store is None else store
+        self.prefix = f"{namespace}_{rate.limit}_per_{rate.window:g}s_"
+        self.blocking = blocking  # RateLimitMiddleware runs it off the event loop
+        self._clock = clock
+        self._sweep_every = sweep_every
+        self._sweep_limit = sweep_limit
+        self._since_sweep = 0
+        self._lock = threading.Lock()  # one process's threads never interleave
+
+    def store_key(self, key: str) -> str:
+        """Where *key*'s hits live: hashed, so no address ends up in a file name."""
+        return self.prefix + hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+    def _hits(self, skey: str) -> list[float]:
+        try:
+            hits = self.store[skey]
+        except Exception:  # noqa: BLE001 - absent or damaged: start afresh
+            return []
+        if not isinstance(hits, list):
+            return []
+        return [h for h in hits if isinstance(h, (int, float))]
+
+    def acquire(self, key: str) -> float:
+        limit, window = self.rate.limit, self.rate.window
+        with self._lock:
+            now = self._clock()
+            skey = self.store_key(key)
+            recent = [h for h in self._hits(skey) if now - h < window]
+            allowed = len(recent) < limit
+            kept = (recent + [now])[-limit:]  # all a decision ever needs
+            try:
+                self.store[skey] = kept
+            except Exception:  # noqa: BLE001 - an unwritable store must not 500
+                logger.debug("rate-limit store unwritable", exc_info=True)
+            self._maybe_sweep(now)
+        return 0.0 if allowed else kept[0] + window - now
+
+    def _maybe_sweep(self, now: float) -> None:
+        self._since_sweep += 1
+        if self._since_sweep < self._sweep_every:
+            return
+        self._since_sweep = 0
+        own = (k for k in list(self.store) if str(k).startswith(self.prefix))
+        for i, skey in enumerate(own):
+            if i >= self._sweep_limit:
+                break
+            hits = self._hits(skey)
+            if not hits or now - max(hits) >= self.rate.window:
+                try:
+                    del self.store[skey]
+                except Exception:  # noqa: BLE001 - raced or damaged: skip it
+                    pass
 
 
 class RedisLimiter(_AllowMixin):

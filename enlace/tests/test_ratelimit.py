@@ -806,3 +806,129 @@ def test_a_key_admitted_after_a_sweep_lowers_the_sweep_horizon():
     assert lim.acquire("d") == 0  # the sweep drops "c"; "d" is idle by t0 + 30
     clock.now = t0 + 35
     assert lim.acquire("e") == 0  # "d" is idle: swept, not refused until t0 + 100
+
+
+# --- MappingSlidingWindowLimiter (#111) ----------------------------------------
+
+
+class _Clock:
+    def __init__(self, now: float = 0.0):
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_mapping_limiter_counts_refused_hits_and_waits_for_the_window():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    clock = _Clock()
+    lim = MappingSlidingWindowLimiter(Rate(2, 60), clock=clock)
+    assert [lim.acquire("k") for _ in range(2)] == [0.0, 0.0]
+    clock.now = 10.0
+    assert lim.acquire("k") == pytest.approx(50.0)  # the hit at 0 leaves at 60
+    clock.now = 59.0
+    # Still hammering: the refused hit at 10 counts, so the wait moves on.
+    assert lim.acquire("k") == pytest.approx(11.0)
+    clock.now = 70.0  # the window (10, 70] holds only the hit at 59
+    assert lim.acquire("k") == 0.0
+    clock.now = 71.0
+    # Refused, and recorded: of the hits 59, 70, 71 only one may stay in the
+    # window, so the wait runs until 70 leaves, at 130.
+    assert lim.acquire("k") == pytest.approx(59.0)
+
+
+def test_mapping_limiter_shares_one_count_through_one_store():
+    """Two limiters over one store stand for two worker processes."""
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    store: dict = {}
+    clock = _Clock()
+    a = MappingSlidingWindowLimiter(Rate(3, 60), store, clock=clock)
+    b = MappingSlidingWindowLimiter(Rate(3, 60), store, clock=clock)
+    assert [a.allow("k"), b.allow("k"), a.allow("k"), b.allow("k")] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert a.allow("other")
+
+
+def test_mapping_limiter_keeps_rates_apart_in_one_store():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    store: dict = {}
+    clock = _Clock()
+    hourly = MappingSlidingWindowLimiter(Rate(1, 3600), store, clock=clock)
+    burst = MappingSlidingWindowLimiter(Rate(1, 60), store, clock=clock)
+    named = MappingSlidingWindowLimiter(Rate(1, 60), store, namespace="x", clock=clock)
+    assert hourly.allow("k") and burst.allow("k") and named.allow("k")
+    assert len(store) == 3
+    assert not any("k" in key for key in store)  # keys are hashed
+
+
+def test_mapping_limiter_stores_at_most_limit_hits_per_key():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    store: dict = {}
+    lim = MappingSlidingWindowLimiter(Rate(3, 60), store, clock=_Clock())
+    for _ in range(50):
+        lim.acquire("k")
+    assert [len(v) for v in store.values()] == [3]
+
+
+def test_mapping_limiter_sweeps_only_its_own_stale_keys():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    store: dict = {"foreign": [0.0]}
+    clock = _Clock()
+    other = MappingSlidingWindowLimiter(Rate(1, 3600), store, clock=clock)
+    other.acquire("long")
+    lim = MappingSlidingWindowLimiter(Rate(1, 60), store, clock=clock, sweep_every=3)
+    lim.acquire("old")
+    clock.now = 100.0
+    lim.acquire("new")
+    lim.acquire("new")  # third call: sweeps
+    assert lim.store_key("old") not in store
+    assert lim.store_key("new") in store
+    assert other.store_key("long") in store and "foreign" in store
+
+
+def test_mapping_limiter_survives_a_damaged_or_unwritable_store():
+    from enlace.ratelimit import MappingSlidingWindowLimiter, Rate
+
+    lim = MappingSlidingWindowLimiter(Rate(1, 60), clock=_Clock())
+    lim.store[lim.store_key("k")] = "garbage"
+    assert lim.allow("k")
+
+    class ReadOnly(dict):
+        def __setitem__(self, key, value):
+            raise OSError("read-only")
+
+    stuck = MappingSlidingWindowLimiter(Rate(1, 60), ReadOnly(), clock=_Clock())
+    assert stuck.allow("k") and stuck.allow("k")  # admits rather than 500s
+
+
+def test_mapping_limiter_plugs_into_the_middleware_seam():
+    from enlace.ratelimit import MappingSlidingWindowLimiter
+
+    store: dict = {}
+    inner = FastAPI()
+
+    @inner.post("/attempts")
+    def attempts():
+        return {"ok": True}
+
+    rules = rules_for_app("a", "/api/a", {"POST /attempts": "2/minute"})
+    outer = FastAPI()
+    outer.mount("/api/a", inner)
+    client = TestClient(
+        RateLimitMiddleware(
+            outer,
+            rules=rules,
+            make_limiter=lambda rate: MappingSlidingWindowLimiter(rate, store),
+        )
+    )
+    codes = [client.post("/api/a/attempts").status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
