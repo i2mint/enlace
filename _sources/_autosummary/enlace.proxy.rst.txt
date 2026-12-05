@@ -22,3 +22,9 @@ enlace.proxy
       platform_cookie_names
       platform_proxy_filters
    
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      ClientDisconnected
+   

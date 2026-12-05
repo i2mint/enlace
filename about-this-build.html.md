@@ -2,18 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-12-05 15:34 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/fc9ad2324dc460e1e324ab3e42081bde78dca0ab"><code>fc9ad23</code></a> on branch <code>main</code>, for **enlace 0.1.86** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 23:25 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/938d4567a154a3d0f0001d6566919dd6c433a69c"><code>938d456</code></a> on branch <code>main</code>, for **enlace 0.1.87** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.86) is behind the latest release on PyPI (0.1.87): `pip install enlace` gives newer code than these docs describe.
+- The documented version (0.1.87) is behind the latest release on PyPI (0.1.88): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/fc9ad2324dc460e1e324ab3e42081bde78dca0ab"><code>fc9ad2324dc460e1e324ab3e42081bde78dca0ab</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/938d4567a154a3d0f0001d6566919dd6c433a69c"><code>938d4567a154a3d0f0001d6566919dd6c433a69c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -24,9 +24,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47536788074">47536788074</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47582203298">47582203298</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>fc9ad2324dc460e1e324ab3e42081bde78dca0ab</code> (in the history of the built commit) |
+| Event commit | <code>938d4567a154a3d0f0001d6566919dd6c433a69c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +51,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.87/">0.1.87</a>, newer than the documented version (0.1.86).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.88/">0.1.88</a>, newer than the documented version (0.1.87).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout fc9ad2324dc460e1e324ab3e42081bde78dca0ab
+git checkout 938d4567a154a3d0f0001d6566919dd6c433a69c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

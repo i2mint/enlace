@@ -38,6 +38,17 @@ boundary.
 | [`platform_cookie_names`](#enlace.proxy.platform_cookie_names)([platform])                   | The platform's own cookie names, honouring a custom session cookie name.                                                 |
 | [`platform_proxy_filters`](#enlace.proxy.platform_proxy_filters)([platform, ...])             | [`make_proxy_app()`](#enlace.proxy.make_proxy_app) keyword arguments that keep platform credentials home. |
 
+### Exceptions
+
+| [`ClientDisconnected`](#enlace.proxy.ClientDisconnected)   | The client went away before it finished sending its request body.   |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------|
+
+### *exception* enlace.proxy.ClientDisconnected
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+The client went away before it finished sending its request body.
+
 ### enlace.proxy.HeaderValue
 
 a literal

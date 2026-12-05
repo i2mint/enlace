@@ -683,7 +683,12 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_HttpxProxy</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``."""</span>
+<span class="w">    </span><span class="sd">"""Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``.</span>
+
+<span class="sd">    The request body is streamed to the upstream as it arrives, so a slow upload holds</span>
+<span class="sd">    one upstream connection (httpx's default pool: 100) for as long as the client takes</span>
+<span class="sd">    to send it, and the body cap (``enlace.body_limit``) fires mid-stream.</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -783,13 +788,15 @@
         <span class="k">if</span> <span class="n">query</span><span class="p">:</span>
             <span class="n">url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">url</span><span class="si">}</span><span class="s2">?</span><span class="si">{</span><span class="n">query</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s1">'latin-1'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
 
-        <span class="c1"># Read request body</span>
-        <span class="n">body</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
-        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-            <span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">receive</span><span class="p">()</span>
-            <span class="n">body</span> <span class="o">+=</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">msg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"more_body"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
-                <span class="k">break</span>
+        <span class="c1"># The request body is streamed to the upstream as `receive()` yields it, so the</span>
+        <span class="c1"># gateway never holds (or re-copies) the whole of it, and the body cap</span>
+        <span class="c1"># (enlace.body_limit) fires while the upstream is already receiving.</span>
+        <span class="n">body_failure</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_receive_first</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">)</span>
+        <span class="n">has_body</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"more_body"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="n">content</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_stream_request_body</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">)</span> <span class="k">if</span> <span class="n">has_body</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">""</span>
+        <span class="p">)</span>
 
         <span class="c1"># Forward headers (skip hop-by-hop)</span>
         <span class="n">headers</span> <span class="o">=</span> <span class="p">{}</span>
@@ -820,7 +827,7 @@
             <span class="n">method</span><span class="o">=</span><span class="n">scope</span><span class="p">[</span><span class="s2">"method"</span><span class="p">],</span>
             <span class="n">url</span><span class="o">=</span><span class="n">url</span><span class="p">,</span>
             <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-            <span class="n">content</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+            <span class="n">content</span><span class="o">=</span><span class="n">content</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="c1"># SSE / streaming upstreams must not be cut off by the read timeout —</span>
@@ -831,8 +838,16 @@
             <span class="n">request</span><span class="o">.</span><span class="n">extensions</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span> <span class="o">=</span> <span class="n">timeout_override</span>
 
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="s2">"aclose"</span><span class="p">):</span>
+                    <span class="k">await</span> <span class="n">content</span><span class="o">.</span><span class="n">aclose</span><span class="p">()</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">body_failure</span><span class="p">:</span>
+                <span class="c1"># `receive` failed (the body cap, a disconnect): that is the answer,</span>
+                <span class="c1"># not "the upstream is unavailable".</span>
+                <span class="k">raise</span> <span class="n">body_failure</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
             <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"Bad Gateway: upstream unavailable"</span><span class="p">)</span>
             <span class="k">return</span>
 
@@ -875,6 +890,44 @@
             <span class="p">)</span>
         <span class="k">finally</span><span class="p">:</span>
             <span class="k">await</span> <span class="n">response</span><span class="o">.</span><span class="n">aclose</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="ClientDisconnected">
+<a class="viewcode-back" href="../../_autosummary/enlace.proxy.html#enlace.proxy.ClientDisconnected">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ClientDisconnected</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The client went away before it finished sending its request body."""</span></div>
+
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_receive_first</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The first ``receive()`` message; a failure is recorded and re-raised."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="n">receive</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">failure</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">raise</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_stream_request_body</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Yield the request body chunk by chunk, starting from the already-read ``first``.</span>
+
+<span class="sd">    An exception from ``receive`` (``enlace.body_limit``'s cap, say) is recorded in</span>
+<span class="sd">    ``failure`` and re-raised, so the caller can tell it from an upstream error. A</span>
+<span class="sd">    client that disconnects mid-body raises :class:`ClientDisconnected`, so the</span>
+<span class="sd">    upstream sees a broken request, never a short one that looks complete.</span>
+<span class="sd">    """</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="n">first</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"http.disconnect"</span><span class="p">:</span>
+            <span class="n">error</span> <span class="o">=</span> <span class="n">ClientDisconnected</span><span class="p">(</span><span class="s2">"client disconnected mid-body"</span><span class="p">)</span>
+            <span class="n">failure</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">error</span>
+        <span class="n">chunk</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">chunk</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">chunk</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"more_body"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_receive_first</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">)</span>
 
 
 <span class="c1">#: Close code for a refused websocket: "unexpected condition" (RFC 6455</span>
@@ -948,7 +1001,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=fce5fb0d"></script>
+</div><script src="../../_static/documentation_options.js?v=55a58f6b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
