@@ -294,11 +294,16 @@
 
 <span class="c1">#: Cookies the platform itself sets on its own origin -- enlace_auth's defaults</span>
 <span class="c1">#: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the</span>
-<span class="c1">#: social-login ``enlace_oauth_state`` cookie, and the per-app</span>
-<span class="c1">#: ``shared_auth_&lt;app&gt;`` cookies). Keep in sync with enlace_auth. They</span>
-<span class="c1">#: are credentials for *this* platform and must never reach an upstream that</span>
-<span class="c1">#: is not part of it.</span>
-<span class="n">PLATFORM_COOKIE_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"enlace_session"</span><span class="p">,</span> <span class="s2">"enlace_csrf"</span><span class="p">,</span> <span class="s2">"enlace_oauth_state"</span><span class="p">)</span>
+<span class="c1">#: social-login ``enlace_oauth_state`` cookie, the self-service sign-up's</span>
+<span class="c1">#: ``enlace_signup`` nonce, and the per-app ``shared_auth_&lt;app&gt;`` cookies).</span>
+<span class="c1">#: Keep in sync with enlace_auth. They are credentials for *this* platform and</span>
+<span class="c1">#: must never reach an upstream that is not part of it, nor be set by one.</span>
+<span class="n">PLATFORM_COOKIE_NAMES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"enlace_session"</span><span class="p">,</span>
+    <span class="s2">"enlace_csrf"</span><span class="p">,</span>
+    <span class="s2">"enlace_oauth_state"</span><span class="p">,</span>
+    <span class="s2">"enlace_signup"</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">PLATFORM_COOKIE_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"shared_auth_"</span><span class="p">,)</span>
 
 <span class="c1">#: Request headers carrying platform credentials, withheld from proxied</span>
@@ -939,7 +944,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=14ff58cf"></script>
+</div><script src="../../_static/documentation_options.js?v=bdbf2ca9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

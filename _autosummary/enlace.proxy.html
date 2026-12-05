@@ -297,7 +297,7 @@ boundary.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.proxy.PLATFORM_COOKIE_NAMES" title="enlace.proxy.PLATFORM_COOKIE_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLATFORM_COOKIE_NAMES</span></code></a></p></td>
-<td><p>Cookies the platform itself sets on its own origin -- enlace_auth's defaults (<code class="docutils literal notranslate"><span class="pre">AuthConfig.session_cookie_name</span></code>, <code class="docutils literal notranslate"><span class="pre">CSRFMiddleware</span></code> cookie name, the social-login <code class="docutils literal notranslate"><span class="pre">enlace_oauth_state</span></code> cookie, and the per-app <code class="docutils literal notranslate"><span class="pre">shared_auth_&lt;app&gt;</span></code> cookies).</p></td>
+<td><p>Cookies the platform itself sets on its own origin -- enlace_auth's defaults (<code class="docutils literal notranslate"><span class="pre">AuthConfig.session_cookie_name</span></code>, <code class="docutils literal notranslate"><span class="pre">CSRFMiddleware</span></code> cookie name, the social-login <code class="docutils literal notranslate"><span class="pre">enlace_oauth_state</span></code> cookie, the self-service sign-up's <code class="docutils literal notranslate"><span class="pre">enlace_signup</span></code> nonce, and the per-app <code class="docutils literal notranslate"><span class="pre">shared_auth_&lt;app&gt;</span></code> cookies).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS" title="enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLATFORM_CREDENTIAL_REQUEST_HEADERS</span></code></a></p></td>
 <td><p>Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with <code class="docutils literal notranslate"><span class="pre">enlace_csrf</span></code>).</p></td>
@@ -345,13 +345,13 @@ string, or a <code class="docutils literal notranslate"><span class="pre">Path</
 
 <dl class="py data">
 <dt class="sig sig-object py" id="enlace.proxy.PLATFORM_COOKIE_NAMES">
-<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">PLATFORM_COOKIE_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('enlace_session',</span> <span class="pre">'enlace_csrf',</span> <span class="pre">'enlace_oauth_state')</span></span><a class="headerlink" href="#enlace.proxy.PLATFORM_COOKIE_NAMES" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">PLATFORM_COOKIE_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('enlace_session',</span> <span class="pre">'enlace_csrf',</span> <span class="pre">'enlace_oauth_state',</span> <span class="pre">'enlace_signup')</span></span><a class="headerlink" href="#enlace.proxy.PLATFORM_COOKIE_NAMES" title="Link to this definition">¶</a></dt>
 <dd><p>Cookies the platform itself sets on its own origin – enlace_auth’s defaults
 (<code class="docutils literal notranslate"><span class="pre">AuthConfig.session_cookie_name</span></code>, <code class="docutils literal notranslate"><span class="pre">CSRFMiddleware</span></code> cookie name, the
-social-login <code class="docutils literal notranslate"><span class="pre">enlace_oauth_state</span></code> cookie, and the per-app
-<code class="docutils literal notranslate"><span class="pre">shared_auth_&lt;app&gt;</span></code> cookies). Keep in sync with enlace_auth. They
-are credentials for <em>this</em> platform and must never reach an upstream that
-is not part of it.</p>
+social-login <code class="docutils literal notranslate"><span class="pre">enlace_oauth_state</span></code> cookie, the self-service sign-up’s
+<code class="docutils literal notranslate"><span class="pre">enlace_signup</span></code> nonce, and the per-app <code class="docutils literal notranslate"><span class="pre">shared_auth_&lt;app&gt;</span></code> cookies).
+Keep in sync with enlace_auth. They are credentials for <em>this</em> platform and
+must never reach an upstream that is not part of it, nor be set by one.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -417,7 +417,7 @@ Requests with neither header (non-browser callers) pass.</p></li>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="enlace.proxy.platform_cookie_filter">
-<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">platform_cookie_filter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('enlace_session',</span> <span class="pre">'enlace_csrf',</span> <span class="pre">'enlace_oauth_state')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('shared_auth_',)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/proxy.html#platform_cookie_filter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.proxy.platform_cookie_filter" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">enlace.proxy.</span></span><span class="sig-name descname"><span class="pre">platform_cookie_filter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('enlace_session',</span> <span class="pre">'enlace_csrf',</span> <span class="pre">'enlace_oauth_state',</span> <span class="pre">'enlace_signup')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('shared_auth_',)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/proxy.html#platform_cookie_filter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.proxy.platform_cookie_filter" title="Link to this definition">¶</a></dt>
 <dd><p>Return a filter that keeps every cookie except the platform’s own.</p>
 <p>Used for every proxied app (<code class="docutils literal notranslate"><span class="pre">mode=&quot;external&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">mode=&quot;process&quot;</span></code>): an
 upstream has no business seeing a visitor’s platform session, and must not
@@ -554,7 +554,7 @@ whatever it is granted.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=14ff58cf"></script>
+</div><script src="../_static/documentation_options.js?v=bdbf2ca9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

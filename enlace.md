@@ -1,4 +1,4 @@
-> built 2026-12-05 04:01 UTC from c832ce2 (main) · enlace 0.1.76. Details: build_info.json
+> built 2026-12-05 14:54 UTC from 0112f1f (main) · enlace 0.1.77. Details: build_info.json
 
 # index.html.md
 
@@ -3986,11 +3986,11 @@ boundary.
 
 ### Module Attributes
 
-| [`PLATFORM_COOKIE_NAMES`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_COOKIE_NAMES)               | Cookies the platform itself sets on its own origin -- enlace_auth's defaults (`AuthConfig.session_cookie_name`, `CSRFMiddleware` cookie name, the social-login `enlace_oauth_state` cookie, and the per-app `shared_auth_<app>` cookies).                            |
-|--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                              |
-| [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin. |
-| [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                        |
+| [`PLATFORM_COOKIE_NAMES`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_COOKIE_NAMES)               | Cookies the platform itself sets on its own origin -- enlace_auth's defaults (`AuthConfig.session_cookie_name`, `CSRFMiddleware` cookie name, the social-login `enlace_oauth_state` cookie, the self-service sign-up's `enlace_signup` nonce, and the per-app `shared_auth_<app>` cookies).   |
+|--------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                                                       |
+| [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
+| [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
 
 ### Functions
 
@@ -4010,14 +4010,14 @@ string, or a `Path` whose (stripped) text is read on every request.
 
 alias of [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### enlace.proxy.PLATFORM_COOKIE_NAMES *= ('enlace_session', 'enlace_csrf', 'enlace_oauth_state')*
+### enlace.proxy.PLATFORM_COOKIE_NAMES *= ('enlace_session', 'enlace_csrf', 'enlace_oauth_state', 'enlace_signup')*
 
 Cookies the platform itself sets on its own origin – enlace_auth’s defaults
 (`AuthConfig.session_cookie_name`, `CSRFMiddleware` cookie name, the
-social-login `enlace_oauth_state` cookie, and the per-app
-`shared_auth_<app>` cookies). Keep in sync with enlace_auth. They
-are credentials for *this* platform and must never reach an upstream that
-is not part of it.
+social-login `enlace_oauth_state` cookie, the self-service sign-up’s
+`enlace_signup` nonce, and the per-app `shared_auth_<app>` cookies).
+Keep in sync with enlace_auth. They are credentials for *this* platform and
+must never reach an upstream that is not part of it, nor be set by one.
 
 ### enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS *= ('x-csrf-token',)*
 
@@ -4069,7 +4069,7 @@ Create an ASGI app that proxies requests to *upstream*.
 * **Returns:**
   An ASGI callable.
 
-### enlace.proxy.platform_cookie_filter(, names=('enlace_session', 'enlace_csrf', 'enlace_oauth_state'), prefixes=('shared_auth_',))
+### enlace.proxy.platform_cookie_filter(, names=('enlace_session', 'enlace_csrf', 'enlace_oauth_state', 'enlace_signup'), prefixes=('shared_auth_',))
 
 Return a filter that keeps every cookie except the platform’s own.
 
@@ -5265,18 +5265,16 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 04:01 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/c832ce291adb2eac158809a79eea566c5b153d0e"><code>c832ce2</code></a> on branch <code>main</code>, for **enlace 0.1.76** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 14:54 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/0112f1f3be8ae81e5dd28aedb93e68de7064e75d"><code>0112f1f</code></a> on branch <code>main</code>, for **enlace 0.1.77** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.76) is behind the latest release on PyPI (0.1.77): `pip install enlace` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/c832ce291adb2eac158809a79eea566c5b153d0e"><code>c832ce291adb2eac158809a79eea566c5b153d0e</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/0112f1f3be8ae81e5dd28aedb93e68de7064e75d"><code>0112f1f3be8ae81e5dd28aedb93e68de7064e75d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5287,9 +5285,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47476166054">47476166054</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533018211">47533018211</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c832ce291adb2eac158809a79eea566c5b153d0e</code> (in the history of the built commit) |
+| Event commit | <code>0112f1f3be8ae81e5dd28aedb93e68de7064e75d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5314,13 +5312,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.77/">0.1.77</a>, newer than the documented version (0.1.76).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.77/">0.1.77</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout c832ce291adb2eac158809a79eea566c5b153d0e
+git checkout 0112f1f3be8ae81e5dd28aedb93e68de7064e75d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
