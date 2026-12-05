@@ -1,4 +1,4 @@
-> built 2026-12-05 15:31 UTC from 95470bb (main) · enlace 0.1.85. Details: build_info.json
+> built 2026-12-05 15:34 UTC from fc9ad23 (main) · enlace 0.1.86. Details: build_info.json
 
 # index.html.md
 
@@ -1289,7 +1289,7 @@ only a raster source icon here. What the app’s own page must supply is its
 |--------------------------------------------------------------------------|----------------------------------------------------------------------|
 | [`identity_gaps`](_autosummary/enlace.app_identity.html.md#enlace.app_identity.identity_gaps)(config)   | `{app name: missing codes}` for apps whose HTML the platform serves. |
 
-### enlace.app_identity.CHECKLIST *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'description': '<meta name="description"> (or description in app.toml)', 'icon-512': 'a PNG source icon >= 512px wide (manifest 512)', 'icon-png': 'a raster icon (platform cuts favicon, apple-touch 180)', 'og-image': '<meta property="og:image"> (social preview PNG)', 'theme-color': '<meta name="theme-color">', 'title': 'a <title> in the page <head>'}*
+### enlace.app_identity.CHECKLIST *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'description': '<meta name="description"> (or description in app.toml)', 'icon-512': 'a PNG source icon >= 512px wide (manifest 512)', 'icon-png': 'a raster icon (platform cuts favicon, apple-touch 180); an SVG cannot be cut, so declare a PNG >= 512px beside it', 'og-image': '<meta property="og:image"> (social preview PNG)', 'theme-color': '<meta name="theme-color">', 'title': 'a <title> in the page <head>'}*
 
 code -> what the app owes (the SSOT; docs and skills point here).
 
@@ -1349,6 +1349,11 @@ surface live in the `enlace_auth` plugin, not here — enlace core never mutates
 metadata. Core only *reads* an injected overlay mapping via `request.app.state`
 (see `enlace.compose`).
 
+### Module Attributes
+
+| [`MIN_RASTER_ICON_PX`](_autosummary/enlace.appmeta.html.md#enlace.appmeta.MIN_RASTER_ICON_PX)   | Smallest raster icon the platform can cut every rendition from (the manifest's 512 px PNG).   |
+|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`app_dir_of`](_autosummary/enlace.appmeta.html.md#enlace.appmeta.app_dir_of)(config)                           | Reconstruct an app's own directory from its `AppConfig`.                      |
@@ -1404,6 +1409,11 @@ The outcome of resolving an icon spec.
 Exactly one of (`body`, `redirect_url`) is set. `token` is a short
 content hash used as the `?v=` cache-buster and the `ETag`. `immutable`
 is False only for the redirect form (whose target we don’t control).
+
+### enlace.appmeta.MIN_RASTER_ICON_PX *= 512*
+
+Smallest raster icon the platform can cut every rendition from (the manifest’s
+512 px PNG). `enlace.app_identity.MIN_ICON_PX` is this value.
 
 ### enlace.appmeta.app_dir_of(config)
 
@@ -5717,18 +5727,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:31 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/95470bb712a4d015c33ece15c4b884275166f21e"><code>95470bb</code></a> on branch <code>main</code>, for **enlace 0.1.85** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:34 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/fc9ad2324dc460e1e324ab3e42081bde78dca0ab"><code>fc9ad23</code></a> on branch <code>main</code>, for **enlace 0.1.86** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.1.85) is behind the latest release on PyPI (0.1.86): `pip install enlace` gives newer code than these docs describe.
+- The documented version (0.1.86) is behind the latest release on PyPI (0.1.87): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/95470bb712a4d015c33ece15c4b884275166f21e"><code>95470bb712a4d015c33ece15c4b884275166f21e</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/fc9ad2324dc460e1e324ab3e42081bde78dca0ab"><code>fc9ad2324dc460e1e324ab3e42081bde78dca0ab</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5739,9 +5749,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47536531773">47536531773</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47536788074">47536788074</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>95470bb712a4d015c33ece15c4b884275166f21e</code> (in the history of the built commit) |
+| Event commit | <code>fc9ad2324dc460e1e324ab3e42081bde78dca0ab</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5766,13 +5776,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.86/">0.1.86</a>, newer than the documented version (0.1.85).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.87/">0.1.87</a>, newer than the documented version (0.1.86).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 95470bb712a4d015c33ece15c4b884275166f21e
+git checkout fc9ad2324dc460e1e324ab3e42081bde78dca0ab
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

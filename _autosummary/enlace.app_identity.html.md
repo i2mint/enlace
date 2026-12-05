@@ -28,7 +28,7 @@ only a raster source icon here. What the app’s own page must supply is its
 |--------------------------------------------------------------------------|----------------------------------------------------------------------|
 | [`identity_gaps`](#enlace.app_identity.identity_gaps)(config)   | `{app name: missing codes}` for apps whose HTML the platform serves. |
 
-### enlace.app_identity.CHECKLIST *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'description': '<meta name="description"> (or description in app.toml)', 'icon-512': 'a PNG source icon >= 512px wide (manifest 512)', 'icon-png': 'a raster icon (platform cuts favicon, apple-touch 180)', 'og-image': '<meta property="og:image"> (social preview PNG)', 'theme-color': '<meta name="theme-color">', 'title': 'a <title> in the page <head>'}*
+### enlace.app_identity.CHECKLIST *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'description': '<meta name="description"> (or description in app.toml)', 'icon-512': 'a PNG source icon >= 512px wide (manifest 512)', 'icon-png': 'a raster icon (platform cuts favicon, apple-touch 180); an SVG cannot be cut, so declare a PNG >= 512px beside it', 'og-image': '<meta property="og:image"> (social preview PNG)', 'theme-color': '<meta name="theme-color">', 'title': 'a <title> in the page <head>'}*
 
 code -> what the app owes (the SSOT; docs and skills point here).
 

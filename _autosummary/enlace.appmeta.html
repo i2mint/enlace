@@ -301,6 +301,16 @@ runtime store of owner-added keywords / icon overrides) and its HTTP write
 surface live in the <code class="docutils literal notranslate"><span class="pre">enlace_auth</span></code> plugin, not here — enlace core never mutates
 metadata. Core only <em>reads</em> an injected overlay mapping via <code class="docutils literal notranslate"><span class="pre">request.app.state</span></code>
 (see <code class="docutils literal notranslate"><span class="pre">enlace.compose</span></code>).</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.appmeta.MIN_RASTER_ICON_PX" title="enlace.appmeta.MIN_RASTER_ICON_PX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_RASTER_ICON_PX</span></code></a></p></td>
+<td><p>Smallest raster icon the platform can cut every rendition from (the manifest's 512 px PNG).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -387,6 +397,13 @@ content hash used as the <code class="docutils literal notranslate"><span class=
 is False only for the redirect form (whose target we don’t control).</p>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="enlace.appmeta.MIN_RASTER_ICON_PX">
+<span class="sig-prename descclassname"><span class="pre">enlace.appmeta.</span></span><span class="sig-name descname"><span class="pre">MIN_RASTER_ICON_PX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">512</span></span><a class="headerlink" href="#enlace.appmeta.MIN_RASTER_ICON_PX" title="Link to this definition">¶</a></dt>
+<dd><p>Smallest raster icon the platform can cut every rendition from (the manifest’s
+512 px PNG). <code class="docutils literal notranslate"><span class="pre">enlace.app_identity.MIN_ICON_PX</span></code> is this value.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -537,6 +554,7 @@ it into the overlay, so it isn’t offered as a removable overlay chip
 </ul>
 </li>
 <li><a class="reference internal" href="#enlace.appmeta.IconResult"><code class="docutils literal notranslate"><span class="pre">IconResult</span></code></a></li>
+<li><a class="reference internal" href="#enlace.appmeta.MIN_RASTER_ICON_PX"><code class="docutils literal notranslate"><span class="pre">MIN_RASTER_ICON_PX</span></code></a></li>
 <li><a class="reference internal" href="#enlace.appmeta.app_dir_of"><code class="docutils literal notranslate"><span class="pre">app_dir_of()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.appmeta.effective_icon_spec"><code class="docutils literal notranslate"><span class="pre">effective_icon_spec()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.appmeta.harvest_app_metadata"><code class="docutils literal notranslate"><span class="pre">harvest_app_metadata()</span></code></a></li>
@@ -553,7 +571,7 @@ it into the overlay, so it isn’t offered as a removable overlay chip
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=dc5461e6"></script>
+</div><script src="../_static/documentation_options.js?v=fce5fb0d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

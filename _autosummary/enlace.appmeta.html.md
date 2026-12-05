@@ -28,6 +28,11 @@ surface live in the `enlace_auth` plugin, not here — enlace core never mutates
 metadata. Core only *reads* an injected overlay mapping via `request.app.state`
 (see `enlace.compose`).
 
+### Module Attributes
+
+| [`MIN_RASTER_ICON_PX`](#enlace.appmeta.MIN_RASTER_ICON_PX)   | Smallest raster icon the platform can cut every rendition from (the manifest's 512 px PNG).   |
+|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`app_dir_of`](#enlace.appmeta.app_dir_of)(config)                           | Reconstruct an app's own directory from its `AppConfig`.                      |
@@ -83,6 +88,11 @@ The outcome of resolving an icon spec.
 Exactly one of (`body`, `redirect_url`) is set. `token` is a short
 content hash used as the `?v=` cache-buster and the `ETag`. `immutable`
 is False only for the redirect form (whose target we don’t control).
+
+### enlace.appmeta.MIN_RASTER_ICON_PX *= 512*
+
+Smallest raster icon the platform can cut every rendition from (the manifest’s
+512 px PNG). `enlace.app_identity.MIN_ICON_PX` is this value.
 
 ### enlace.appmeta.app_dir_of(config)
 

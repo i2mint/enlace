@@ -643,27 +643,39 @@
     <span class="k">return</span> <span class="n">path</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_best_head_icon</span><span class="p">(</span><span class="n">links</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">app_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">frontend_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The largest icon a page declares: SVG first, then by pixel width.</span>
+<span class="c1">#: Smallest raster icon the platform can cut every rendition from (the manifest's</span>
+<span class="c1">#: 512 px PNG). ``enlace.app_identity.MIN_ICON_PX`` is this value.</span>
+<span class="n">MIN_RASTER_ICON_PX</span> <span class="o">=</span> <span class="mi">512</span>
 
-<span class="sd">    The launcher, the home screen and the Android manifest all show the icon</span>
-<span class="sd">    far larger than a tab does, so a page's 16px favicon must not win just by</span>
-<span class="sd">    being listed first. Width is read from the file (PNG header) when it can</span>
-<span class="sd">    be, else from ``sizes``, else 180 for an apple-touch-icon.</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_best_head_icon</span><span class="p">(</span><span class="n">links</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">app_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">frontend_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The icon a page declares that serves the platform best.</span>
+
+<span class="sd">    The platform cuts the favicon, apple-touch (180) and manifest (192, 512) PNGs</span>
+<span class="sd">    from the app's icon, which an SVG cannot give it. So the widest raster icon of</span>
+<span class="sd">    at least :data:`MIN_RASTER_ICON_PX` wins; failing that, an SVG (or</span>
+<span class="sd">    ``sizes="any"``), which still scales for the launcher; failing that, the</span>
+<span class="sd">    widest raster. A page's 16px favicon must not win just by being listed</span>
+<span class="sd">    first, nor its vector favicon displace its 512px PNG (#119); the page's own</span>
+<span class="sd">    ``&lt;link rel="icon"&gt;`` stays its tab favicon either way. Width is read from</span>
+<span class="sd">    the file (PNG header) when it can be, else from ``sizes``, else 180 for an</span>
+<span class="sd">    apple-touch-icon.</span>
 <span class="sd">    """</span>
-    <span class="n">best</span><span class="p">,</span> <span class="n">best_score</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="n">raster</span><span class="p">,</span> <span class="n">raster_px</span><span class="p">,</span> <span class="n">vector</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="kc">None</span>
     <span class="k">for</span> <span class="n">href</span><span class="p">,</span> <span class="n">sizes</span><span class="p">,</span> <span class="n">is_apple</span> <span class="ow">in</span> <span class="n">links</span><span class="p">:</span>
         <span class="n">path</span> <span class="o">=</span> <span class="n">_head_icon_path</span><span class="p">(</span><span class="n">href</span><span class="p">,</span> <span class="n">app_dir</span><span class="o">=</span><span class="n">app_dir</span><span class="p">,</span> <span class="n">frontend_dir</span><span class="o">=</span><span class="n">frontend_dir</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">".svg"</span> <span class="ow">or</span> <span class="n">sizes</span> <span class="o">==</span> <span class="s2">"any"</span><span class="p">:</span>
-            <span class="n">score</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">fallback</span> <span class="o">=</span> <span class="mi">180</span> <span class="k">if</span> <span class="n">is_apple</span> <span class="k">else</span> <span class="mi">1</span>
-            <span class="n">score</span> <span class="o">=</span> <span class="n">_png_width</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_declared_width</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fallback</span>
-        <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="n">best_score</span><span class="p">:</span>
-            <span class="n">best</span><span class="p">,</span> <span class="n">best_score</span> <span class="o">=</span> <span class="n">path</span><span class="p">,</span> <span class="n">score</span>
-    <span class="k">return</span> <span class="n">best</span>
+            <span class="n">vector</span> <span class="o">=</span> <span class="n">vector</span> <span class="ow">or</span> <span class="n">path</span>
+            <span class="k">continue</span>
+        <span class="n">fallback</span> <span class="o">=</span> <span class="mi">180</span> <span class="k">if</span> <span class="n">is_apple</span> <span class="k">else</span> <span class="mi">1</span>
+        <span class="n">px</span> <span class="o">=</span> <span class="n">_png_width</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_declared_width</span><span class="p">(</span><span class="n">sizes</span><span class="p">)</span> <span class="ow">or</span> <span class="n">fallback</span>
+        <span class="k">if</span> <span class="n">px</span> <span class="o">&gt;</span> <span class="n">raster_px</span><span class="p">:</span>
+            <span class="n">raster</span><span class="p">,</span> <span class="n">raster_px</span> <span class="o">=</span> <span class="n">path</span><span class="p">,</span> <span class="n">px</span>
+    <span class="k">if</span> <span class="n">raster</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">raster_px</span> <span class="o">&gt;=</span> <span class="n">MIN_RASTER_ICON_PX</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">raster</span>
+    <span class="k">return</span> <span class="n">vector</span> <span class="ow">or</span> <span class="n">raster</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_png_width</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1220,7 +1232,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=dc5461e6"></script>
+</div><script src="../../_static/documentation_options.js?v=fce5fb0d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

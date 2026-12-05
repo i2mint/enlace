@@ -4,6 +4,12 @@ enlace.appmeta
 .. automodule:: enlace.appmeta
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_RASTER_ICON_PX
+   
    .. rubric:: Functions
 
    .. autosummary::
