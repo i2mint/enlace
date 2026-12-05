@@ -298,8 +298,15 @@ undermines the very thing a static media mount exists to provide.</p>
 archives are already compressed: gzipping them buys ~1% for the full CPU cost, and
 Starlette compresses <em>synchronously inside the asyncio loop</em> — a loop that, in
 enlace, is shared by every app on the platform.</p>
+<p><strong>3. It holds a stream back.</strong> A streamed body went into a <code class="docutils literal notranslate"><span class="pre">GzipFile</span></code> that was
+never flushed, so a client got nothing until the stream ended, and a stream that
+never ends (server-sent events) delivered nothing at all (#105). Event streams are
+not compressed (their events are small and must arrive at once, as Starlette also
+decides), and every other streamed chunk is flushed (<code class="docutils literal notranslate"><span class="pre">Z_SYNC_FLUSH</span></code>) as it is
+sent, so a compressed stream still arrives as it is produced.</p>
 <p>So: compress text, never compress a ranged exchange, never compress bytes that are
-already compressed. Pure ASGI (enlace forbids <code class="docutils literal notranslate"><span class="pre">BaseHTTPMiddleware</span></code>).</p>
+already compressed, never hold a stream back. Pure ASGI (enlace forbids
+<code class="docutils literal notranslate"><span class="pre">BaseHTTPMiddleware</span></code>).</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -426,7 +433,7 @@ NOT here — SVG is text and compresses extremely well.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=75141580"></script>
+</div><script src="../_static/documentation_options.js?v=dc5461e6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

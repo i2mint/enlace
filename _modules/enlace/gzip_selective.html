@@ -292,8 +292,16 @@
 <span class="sd">Starlette compresses *synchronously inside the asyncio loop* — a loop that, in</span>
 <span class="sd">enlace, is shared by every app on the platform.</span>
 
+<span class="sd">**3. It holds a stream back.** A streamed body went into a ``GzipFile`` that was</span>
+<span class="sd">never flushed, so a client got nothing until the stream ended, and a stream that</span>
+<span class="sd">never ends (server-sent events) delivered nothing at all (#105). Event streams are</span>
+<span class="sd">not compressed (their events are small and must arrive at once, as Starlette also</span>
+<span class="sd">decides), and every other streamed chunk is flushed (``Z_SYNC_FLUSH``) as it is</span>
+<span class="sd">sent, so a compressed stream still arrives as it is produced.</span>
+
 <span class="sd">So: compress text, never compress a ranged exchange, never compress bytes that are</span>
-<span class="sd">already compressed. Pure ASGI (enlace forbids ``BaseHTTPMiddleware``).</span>
+<span class="sd">already compressed, never hold a stream back. Pure ASGI (enlace forbids</span>
+<span class="sd">``BaseHTTPMiddleware``).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -319,6 +327,9 @@
         <span class="c1"># Opaque binaries (model weights, archives of unknown kind): little to gain,</span>
         <span class="c1"># and gzipping tens of MB blocks the shared event loop.</span>
         <span class="s2">"application/octet-stream"</span><span class="p">,</span>
+        <span class="c1"># Server-sent events: each event must reach the client when it is sent, and</span>
+        <span class="c1"># the stream may never end (#105).</span>
+        <span class="s2">"text/event-stream"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
 
@@ -454,7 +465,11 @@
 
         <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">gzip_file</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">gzip_file</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">more_body</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">more_body</span><span class="p">:</span>
+            <span class="c1"># Deliver what the app has produced so far: without a flush, zlib keeps</span>
+            <span class="c1"># it until the stream ends (#105).</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">gzip_file</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">gzip_file</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
         <span class="n">message</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">buffer</span><span class="o">.</span><span class="n">getvalue</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">buffer</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
@@ -492,7 +507,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=75141580"></script>
+</div><script src="../../_static/documentation_options.js?v=dc5461e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -28,8 +28,16 @@ archives are already compressed: gzipping them buys ~1% for the full CPU cost, a
 Starlette compresses *synchronously inside the asyncio loop* — a loop that, in
 enlace, is shared by every app on the platform.
 
+**3. It holds a stream back.** A streamed body went into a `GzipFile` that was
+never flushed, so a client got nothing until the stream ended, and a stream that
+never ends (server-sent events) delivered nothing at all (#105). Event streams are
+not compressed (their events are small and must arrive at once, as Starlette also
+decides), and every other streamed chunk is flushed (`Z_SYNC_FLUSH`) as it is
+sent, so a compressed stream still arrives as it is produced.
+
 So: compress text, never compress a ranged exchange, never compress bytes that are
-already compressed. Pure ASGI (enlace forbids `BaseHTTPMiddleware`).
+already compressed, never hold a stream back. Pure ASGI (enlace forbids
+`BaseHTTPMiddleware`).
 
 ### Module Attributes
 

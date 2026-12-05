@@ -1,4 +1,4 @@
-> built 2026-12-05 15:29 UTC from 067de98 (main) · enlace 0.1.84. Details: build_info.json
+> built 2026-12-05 15:31 UTC from 95470bb (main) · enlace 0.1.85. Details: build_info.json
 
 # index.html.md
 
@@ -2945,8 +2945,16 @@ archives are already compressed: gzipping them buys ~1% for the full CPU cost, a
 Starlette compresses *synchronously inside the asyncio loop* — a loop that, in
 enlace, is shared by every app on the platform.
 
+**3. It holds a stream back.** A streamed body went into a `GzipFile` that was
+never flushed, so a client got nothing until the stream ended, and a stream that
+never ends (server-sent events) delivered nothing at all (#105). Event streams are
+not compressed (their events are small and must arrive at once, as Starlette also
+decides), and every other streamed chunk is flushed (`Z_SYNC_FLUSH`) as it is
+sent, so a compressed stream still arrives as it is produced.
+
 So: compress text, never compress a ranged exchange, never compress bytes that are
-already compressed. Pure ASGI (enlace forbids `BaseHTTPMiddleware`).
+already compressed, never hold a stream back. Pure ASGI (enlace forbids
+`BaseHTTPMiddleware`).
 
 ### Module Attributes
 
@@ -5709,16 +5717,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 15:29 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/067de9802f35e6f48b4584f6a2e9cae3de27caff"><code>067de98</code></a> on branch <code>main</code>, for **enlace 0.1.84** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 15:31 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/95470bb712a4d015c33ece15c4b884275166f21e"><code>95470bb</code></a> on branch <code>main</code>, for **enlace 0.1.85** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.85) is behind the latest release on PyPI (0.1.86): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/067de9802f35e6f48b4584f6a2e9cae3de27caff"><code>067de9802f35e6f48b4584f6a2e9cae3de27caff</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/95470bb712a4d015c33ece15c4b884275166f21e"><code>95470bb712a4d015c33ece15c4b884275166f21e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5729,9 +5739,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47536299949">47536299949</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47536531773">47536531773</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>067de9802f35e6f48b4584f6a2e9cae3de27caff</code> (in the history of the built commit) |
+| Event commit | <code>95470bb712a4d015c33ece15c4b884275166f21e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5756,13 +5766,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.84/">0.1.84</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.86/">0.1.86</a>, newer than the documented version (0.1.85).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 067de9802f35e6f48b4584f6a2e9cae3de27caff
+git checkout 95470bb712a4d015c33ece15c4b884275166f21e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
