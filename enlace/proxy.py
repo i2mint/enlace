@@ -503,13 +503,16 @@ class _HttpxProxy:
         if query:
             url = f"{url}?{query.decode('latin-1')}"
 
-        # Read request body
-        body = b""
-        while True:
-            msg = await receive()
-            body += msg.get("body", b"")
-            if not msg.get("more_body", False):
-                break
+        # The request body is streamed to the upstream as `receive()` yields it, so the
+        # gateway never holds (or re-copies) the whole of it, and the body cap
+        # (enlace.body_limit) fires while the upstream is already receiving.
+        body_failure: list = []
+        has_body = any(
+            name == b"transfer-encoding"
+            or (name == b"content-length" and value.strip() not in (b"", b"0"))
+            for name, value in scope.get("headers", [])
+        )
+        content = _stream_request_body(receive, body_failure) if has_body else b""
 
         # Forward headers (skip hop-by-hop)
         headers = {}
@@ -540,7 +543,7 @@ class _HttpxProxy:
             method=scope["method"],
             url=url,
             headers=headers,
-            content=body,
+            content=content,
         )
 
         # SSE / streaming upstreams must not be cut off by the read timeout —
@@ -553,6 +556,10 @@ class _HttpxProxy:
         try:
             response = await client.send(request, stream=True)
         except Exception:
+            if body_failure:
+                # `receive` failed (the body cap, a disconnect): that is the answer,
+                # not "the upstream is unavailable".
+                raise body_failure[0] from None
             await _send_error(send, 502, b"Bad Gateway: upstream unavailable")
             return
 
@@ -595,6 +602,27 @@ class _HttpxProxy:
             )
         finally:
             await response.aclose()
+
+
+async def _stream_request_body(receive, failure: list):
+    """Yield the request body chunk by chunk from an ASGI ``receive``.
+
+    An exception from ``receive`` (``enlace.body_limit``'s cap, say) is recorded in
+    ``failure`` and re-raised, so the caller can tell it from an upstream error.
+    """
+    while True:
+        try:
+            message = await receive()
+        except BaseException as error:
+            failure.append(error)
+            raise
+        if message.get("type") == "http.disconnect":
+            return
+        chunk = message.get("body", b"")
+        if chunk:
+            yield chunk
+        if not message.get("more_body", False):
+            return
 
 
 #: Close code for a refused websocket: "unexpected condition" (RFC 6455
