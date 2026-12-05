@@ -19,7 +19,7 @@ import cw
 
 from enlace.base import PlatformConfig
 from enlace.diagnose import diagnose_app
-from enlace.discover import ImportErrorPolicy, discover_apps
+from enlace.discover import ConflictPolicy, ImportErrorPolicy, discover_apps
 from enlace.doctor import discover_plugin_checks, run_doctor
 from enlace.serve import serve
 
@@ -30,6 +30,9 @@ from enlace.serve import serve
 # loud and global. `build` keeps the default "raise": it is a deploy step, not
 # a report.
 _DIAGNOSTIC_IMPORT_POLICY: ImportErrorPolicy = "record"
+# Likewise a name/route/port conflict: the diagnostic verbs list it (check exits
+# 1, doctor fails a config:conflicts check) instead of dying on the RuntimeError.
+_DIAGNOSTIC_CONFLICT_POLICY: ConflictPolicy = "record"
 
 
 def _build_config(
@@ -38,12 +41,14 @@ def _build_config(
     app_dirs: str = "",
     *,
     on_import_error: ImportErrorPolicy = "raise",
+    on_conflict: ConflictPolicy = "raise",
 ) -> PlatformConfig:
     """Build PlatformConfig from TOML, with CLI args as overrides.
 
     When no CLI directory args are given, uses platform.toml values.
 
-    ``on_import_error`` is forwarded to :func:`enlace.discover.discover_apps`.
+    ``on_import_error`` and ``on_conflict`` are forwarded to
+    :func:`enlace.discover.discover_apps`.
     """
     config = PlatformConfig.from_toml()
 
@@ -69,7 +74,9 @@ def _build_config(
     if updates:
         config = config.model_copy(update=updates)
 
-    return discover_apps(config, on_import_error=on_import_error)
+    return discover_apps(
+        config, on_import_error=on_import_error, on_conflict=on_conflict
+    )
 
 
 def _import_error_lines(config: PlatformConfig) -> list[str]:
@@ -99,7 +106,11 @@ def show_config(
         app_dirs: Comma-separated individual app directories.
     """
     config = _build_config(
-        apps_dir, apps_dirs, app_dirs, on_import_error=_DIAGNOSTIC_IMPORT_POLICY
+        apps_dir,
+        apps_dirs,
+        app_dirs,
+        on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
+        on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
 
     if json:
@@ -218,7 +229,11 @@ def check(
     from enlace.build import validate_build
 
     config = _build_config(
-        apps_dir, apps_dirs, app_dirs, on_import_error=_DIAGNOSTIC_IMPORT_POLICY
+        apps_dir,
+        apps_dirs,
+        app_dirs,
+        on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
+        on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
 
     # An un-importable app is an error, not a warning: `serve` would refuse to
@@ -276,7 +291,11 @@ def list_apps(
         app_dirs: Comma-separated individual app directories.
     """
     config = _build_config(
-        apps_dir, apps_dirs, app_dirs, on_import_error=_DIAGNOSTIC_IMPORT_POLICY
+        apps_dir,
+        apps_dirs,
+        app_dirs,
+        on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
+        on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
 
     if not config.apps:
@@ -536,7 +555,11 @@ def doctor(
             envfile_status = "unreadable"
 
     config = _build_config(
-        apps_dir, apps_dirs, app_dirs, on_import_error=_DIAGNOSTIC_IMPORT_POLICY
+        apps_dir,
+        apps_dirs,
+        app_dirs,
+        on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
+        on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
     app_filter: Optional[list[str]] = None
     if apps:
@@ -591,7 +614,11 @@ def app_meta(
     from enlace import appmeta
 
     config = _build_config(
-        apps_dir, apps_dirs, app_dirs, on_import_error=_DIAGNOSTIC_IMPORT_POLICY
+        apps_dir,
+        apps_dirs,
+        app_dirs,
+        on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
+        on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
     default_icon = config.app_meta.default_icon
 

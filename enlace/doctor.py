@@ -156,6 +156,25 @@ def _check_app_imports(config: PlatformConfig) -> list[Check]:
     return out
 
 
+def _check_conflicts(config: PlatformConfig) -> list[Check]:
+    """Apps claiming one name, route or port: the gateway would refuse to boot.
+
+    Only reachable when discovery ran with ``on_conflict="record"`` (the CLI's
+    diagnostic verbs do); one FAIL check listing every conflict.
+    """
+    conflicts = config.check_conflicts()
+    if not conflicts:
+        return []
+    return [
+        Check(
+            "config:conflicts",
+            FAIL,
+            "; ".join(conflicts),
+            extra={"conflicts": conflicts},
+        )
+    ]
+
+
 def _check_unknown_tables(config: PlatformConfig) -> list[Check]:
     """Top-level platform.toml tables enlace ignores and no one declared.
 
@@ -486,6 +505,7 @@ def run_doctor(
     _ = include_env_checks  # signal to plugin authors via convention
     report = Report(base_url=base_url)
 
+    report.checks.extend(_check_conflicts(config))
     report.checks.extend(_check_app_imports(config))
     report.checks.extend(_check_frontend_dirs(config))
     report.checks.extend(_check_data_mounts(config))

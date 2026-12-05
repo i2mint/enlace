@@ -41,6 +41,8 @@ else:
 # "raise": propagate (the default — booting must not paper over a broken app).
 # "record": store the failure on the AppConfig and keep discovering.
 ImportErrorPolicy = Literal["raise", "record"]
+#: What :func:`discover_apps` does when apps claim one name, route or port.
+ConflictPolicy = Literal["raise", "record"]
 
 
 class AppDiscoverer(Protocol):
@@ -686,6 +688,7 @@ def discover_apps(
     config: Optional[PlatformConfig] = None,
     *,
     on_import_error: ImportErrorPolicy = "raise",
+    on_conflict: ConflictPolicy = "raise",
 ) -> PlatformConfig:
     """High-level discovery: load config, discover apps, check conflicts.
 
@@ -703,13 +706,23 @@ def discover_apps(
             (``import_error``) and keeps discovering, so a diagnostic caller
             can *report* the broken app alongside the healthy ones instead of
             dying on it.
+        on_conflict: What to do when apps claim one name, route or port.
+            ``"raise"`` (default) raises, so nothing serves a platform that
+            cannot route. ``"record"`` returns the config with every app kept;
+            ``config.check_conflicts()`` lists the conflicts, so ``check`` and
+            ``doctor`` report them instead of dying with a traceback.
 
     Returns:
         PlatformConfig with apps populated.
 
     Raises:
-        RuntimeError: If name or route conflicts are detected.
+        RuntimeError: If name, route or port conflicts are detected and
+            ``on_conflict`` is ``"raise"``.
     """
+    if on_conflict not in ("raise", "record"):
+        raise ValueError(
+            f"on_conflict must be 'raise' or 'record', not {on_conflict!r}"
+        )
     if config is None:
         config = PlatformConfig.from_toml()
     discoverer = ConventionDiscoverer(
@@ -733,7 +746,7 @@ def discover_apps(
 
     config = config.model_copy(update={"apps": all_apps})
     errors = config.check_conflicts()
-    if errors:
+    if errors and on_conflict == "raise":
         raise RuntimeError(
             "Configuration conflicts detected:\n"
             + "\n".join(f"  - {e}" for e in errors)

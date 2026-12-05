@@ -296,7 +296,7 @@ describes how to run it. For non-asgi modes, `app_type` is set automatically.
 4. Check for import errors — enlace intentionally surfaces them (won't silently skip). A live gateway serves a 500 stub for an app that failed to load and lists it under `degraded_apps` in `/_meta`; the server log has the traceback
 
 **Route conflict?**
-- `enlace check` reports ALL conflicts at once with both app names
+- `enlace check` reports ALL conflicts at once with both app names (exit 1); `enlace doctor --json` fails a `config:conflicts` check listing them
 - Fix by changing `route` in one app's `app.toml`
 
 **Wrong app type detected?**

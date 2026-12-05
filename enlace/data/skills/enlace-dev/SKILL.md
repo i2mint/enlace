@@ -143,7 +143,10 @@ errors still refuse to boot, as does `fail_hard = true` / `app_load_failure =
 ### Conflict detection: fail-fast, report ALL
 
 `check_conflicts()` collects every duplicate route, not just the first. Users
-need to see all conflicts at once to fix them in one pass.
+need to see all conflicts at once to fix them in one pass. `discover_apps`
+raises on them by default (`serve`, `create_app`); the CLI's diagnostic verbs
+pass `on_conflict="record"` so `check` lists them and `doctor` fails a
+`config:conflicts` check instead of dying on the `RuntimeError`.
 
 ### Starlette does NOT cascade lifespan events
 
