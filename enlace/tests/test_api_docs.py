@@ -24,6 +24,24 @@ def test_docs_are_off_by_default(single_app_dir):
     assert client.get("/api/foo/hello").json() == {"message": "Hello from foo"}
 
 
+def test_docs_stay_off_behind_a_root_landing_page_and_shared_assets(
+    single_app_dir, tmp_path
+):
+    """No catch-all at / (landing app, shared assets) answers the docs paths."""
+    front = single_app_dir / "foo" / "frontend"
+    front.mkdir()
+    (front / "index.html").write_text("<!doctype html><title>foo</title>")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "shared.css").write_text("body {}")
+    client = _client(single_app_dir, landing_app="foo", shared_assets_dir=shared)
+    assert client.get("/").status_code == 200
+    for path in DOC_PATHS + ("/docs/oauth2-redirect",):
+        for method in ("GET", "HEAD"):
+            r = client.request(method, path)
+            assert r.status_code == 404, (method, path, r.status_code)
+
+
 def test_api_docs_true_serves_all_of_them(single_app_dir):
     client = _client(single_app_dir, api_docs=True)
     for path in DOC_PATHS:
