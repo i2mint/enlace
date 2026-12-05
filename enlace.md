@@ -1,4 +1,4 @@
-> built 2026-12-05 14:54 UTC from 0112f1f (main) · enlace 0.1.77. Details: build_info.json
+> built 2026-12-05 14:57 UTC from 740873c (main) · enlace 0.1.78. Details: build_info.json
 
 # index.html.md
 
@@ -423,6 +423,20 @@ trusted_proxies = ["127.0.0.1", "::1"]
 Without `trusted_proxies`, the ASGI peer address is used as is: behind a proxy that is the proxy’s own address (unless the server already resolves forwarded headers), so every client would share one bucket. Paths are normalised before matching, a `GET` rule also covers `HEAD`, CORS preflights are never counted, and a websocket handshake over the limit is closed with code 1008. Buckets live in memory per process, so N workers allow up to N times the declared rate: it bounds abuse rather than enforcing an exact quota. `enlace.ratelimit.RateLimitMiddleware(make_limiter=...)` is the seam for a shared limiter: `make_limiter=lambda rate: RedisLimiter(client, rate)` (with the `enlace[redis]` extra) gives one count across every worker and host, each rule keeping its own count.
 
 The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them.
+
+### Request-body cap
+
+Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in `app.toml`, and the platform’s default is set in `platform.toml` (`0` means no cap, in either):
+
+```toml
+[http]                      # app.toml
+max_body_bytes = 50_000_000
+
+[platform]                  # platform.toml
+max_body_bytes = 1_048_576
+```
+
+An app’s cap covers its API and its page; paths no app owns (such as `/auth/*`) get the platform’s. The middleware is `enlace.body_limit.BodyLimitMiddleware`, pure ASGI, and it buffers nothing.
 
 ### Response headers and cross-origin isolation
 
@@ -1502,14 +1516,15 @@ owned by another tool, and `enlace doctor` reports the same list.
 
 ### Classes
 
-| [`AppConfig`](_autosummary/enlace.base.html.md#enlace.base.AppConfig)(\*, name, route_prefix[, ...])           | Resolved configuration for a single discovered app.            |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| [`AppImportError`](_autosummary/enlace.base.html.md#enlace.base.AppImportError)(\*, exception_type, message[, ...]) | Why an app could not be loaded, recorded instead of raised.    |
-| [`BuildConfig`](_autosummary/enlace.base.html.md#enlace.base.BuildConfig)(\*[, cwd, install, build, ...])        | Declarative build instructions for an app's compiled frontend. |
-| [`ConventionsConfig`](_autosummary/enlace.base.html.md#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.          |
-| [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig)(\*[, apps_dir, apps_dirs, ...])     | Resolved configuration for the entire platform.                |
+| [`AppConfig`](_autosummary/enlace.base.html.md#enlace.base.AppConfig)(\*, name, route_prefix[, ...])           | Resolved configuration for a single discovered app.                    |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`AppHttpConfig`](_autosummary/enlace.base.html.md#enlace.base.AppHttpConfig)(\*[, max_body_bytes])                | An app's `[http]` table in `app.toml`: how enlace treats its requests. |
+| [`AppImportError`](_autosummary/enlace.base.html.md#enlace.base.AppImportError)(\*, exception_type, message[, ...]) | Why an app could not be loaded, recorded instead of raised.            |
+| [`BuildConfig`](_autosummary/enlace.base.html.md#enlace.base.BuildConfig)(\*[, cwd, install, build, ...])        | Declarative build instructions for an app's compiled frontend.         |
+| [`ConventionsConfig`](_autosummary/enlace.base.html.md#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
+| [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig)(\*[, apps_dir, apps_dirs, ...])     | Resolved configuration for the entire platform.                        |
 
-### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -1538,6 +1553,24 @@ A frontend directory on disk, or a page shipped by a package
 (`page_from_package`).
 
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'allow'}*
+
+Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+### *class* enlace.base.AppHttpConfig(, max_body_bytes=None)
+
+Bases: `BaseModel`
+
+An app’s `[http]` table in `app.toml`: how enlace treats its requests.
+
+Strict: a misspelt key or a non-integer value fails discovery rather than
+being ignored or coerced.
+
+```pycon
+>>> AppHttpConfig(max_body_bytes=50_000_000).max_body_bytes
+50000000
+```
+
+#### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'forbid'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
@@ -1651,7 +1684,7 @@ Meta-conventions controlling how apps are discovered.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
+### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -1737,6 +1770,124 @@ when one is close, the enlace table it was probably meant to be.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/enlace.body_limit.html.md
+
+# enlace.body_limit
+
+A cap on request bodies, so no POST can make the gateway hold an arbitrary amount.
+
+`await request.json()`, pydantic bodies and form parsing read the whole body into
+the process before any handler code runs, so without a cap every public write
+endpoint of every composed app is a memory lever for an anonymous caller. enlace
+puts one cap in front of all of them:
+
+```default
+# platform.toml: the platform-wide default (1 MiB; 0 turns the cap off)
+[platform]
+max_body_bytes = 1_048_576
+
+# app.toml of an app that takes uploads: a larger cap, for its paths only
+[http]
+max_body_bytes = 50_000_000      # 0: no cap for this app
+```
+
+**How it refuses.** A request whose `Content-Length` is over the cap gets `413`
+before the app is called, so not a byte of the body is read (with `Expect:
+100-continue` the client does not even send it). A body with no length (chunked)
+is counted as the app reads it; at the chunk that crosses the cap the read fails,
+the app is abandoned, and the client gets `413` unless the app had already
+started its response, in which case the connection is cut. The cap is the most
+the app can be made to read, never a buffer: nothing is held here.
+
+**Which cap.** A request belongs to the app with the longest mount covering it (its
+API at `route_prefix` and its page at `/{name}`), matched by whole segments as
+[`enlace.response_headers`](_autosummary/enlace.response_headers.html.md#module-enlace.response_headers) does; that app’s `[http] max_body_bytes` applies,
+else the platform’s. Paths no app owns (`/auth/*`, `/_apps`…) get the
+platform’s. An app routed at the site root gets its own cap under `/{name}` only,
+never over the whole site. Websockets and lifespan pass through.
+
+The middleware is pure ASGI (never `BaseHTTPMiddleware`) and is installed by
+[`enlace.compose.build_backend()`](_autosummary/enlace.compose.html.md#enlace.compose.build_backend) inside CORS, so a cross-origin caller can read
+the `413`.
+
+### Module Attributes
+
+| [`DEFAULT_MAX_BODY_BYTES`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.DEFAULT_MAX_BODY_BYTES)   | 1 MiB, ample for JSON and form posts.   |
+|---------------------------------------------------------------------------|-----------------------------------------|
+
+### Functions
+
+| [`add_body_limit`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.add_body_limit)(parent, config)          | Install [`BodyLimitMiddleware`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.BodyLimitMiddleware) on *parent* unless no cap applies at all.   |
+|------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| [`body_limits_for_apps`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.body_limits_for_apps)(apps, \*, default) | Mount -> cap for every app: its `[http] max_body_bytes`, else *default*.                                                 |
+
+### Classes
+
+| [`BodyLimitMiddleware`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.BodyLimitMiddleware)(app, \*, default[, limits])   | Pure-ASGI middleware refusing request bodies over a per-path cap with `413`.   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+
+### *class* enlace.body_limit.BodyLimitMiddleware(app, , default, limits=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Pure-ASGI middleware refusing request bodies over a per-path cap with `413`.
+
+*default* is the cap for paths no mount in *limits* covers; *limits* maps a
+mount (`/api/upload`) to its cap. The longest covering mount wins. A cap of
+`0` means no cap.
+
+```pycon
+>>> import asyncio
+>>> async def app(scope, receive, send):
+...     await receive()
+...     await send({"type": "http.response.start", "status": 200, "headers": []})
+...     await send({"type": "http.response.body", "body": b""})
+>>> mw = BodyLimitMiddleware(app, default=4, limits={"/up": 0})
+>>> mw.limit_for("/up/file"), mw.limit_for("/other")
+(0, 4)
+>>> sent = []
+>>> async def send(m): sent.append(m)
+>>> async def receive(): return {"type": "http.request", "body": b"12345"}
+>>> asyncio.run(mw({"type": "http", "path": "/x", "headers": []}, receive, send))
+>>> sent[0]["status"]
+413
+```
+
+#### limit_for(path)
+
+The cap on a request to *path* (`0`: none).
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### enlace.body_limit.DEFAULT_MAX_BODY_BYTES *= 1048576*
+
+1 MiB, ample
+for JSON and form posts. Upload apps raise it in their own `app.toml`.
+
+* **Type:**
+  The platform default when `[platform] max_body_bytes` is not set
+
+### enlace.body_limit.add_body_limit(parent, config)
+
+Install [`BodyLimitMiddleware`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.BodyLimitMiddleware) on *parent* unless no cap applies at all.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### enlace.body_limit.body_limits_for_apps(apps, , default)
+
+Mount -> cap for every app: its `[http] max_body_bytes`, else *default*.
+
+Every app’s mounts are listed, declared or not, so the longest mount decides
+the cap of a path: an app at `/api` never lifts the cap of another app’s
+`/api/plain`. An app routed at the site root is warned about: its cap
+applies under `/{name}` only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
 
 # _autosummary/enlace.build.html.md
@@ -2864,7 +3015,7 @@ Whether this app’s page views are counted.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -3194,7 +3345,7 @@ boot does.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, foreign_tables=<factory>)
+### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=True, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -3495,6 +3646,7 @@ present, has a `build` command and that its working directory exists.
 | [`app_identity`](_autosummary/enlace.app_identity.html.md#module-enlace.app_identity)         | The app identity checklist: what every public-facing app's page must carry.          |
 | [`appmeta`](_autosummary/enlace.appmeta.html.md#module-enlace.appmeta)                   | App metadata: harvest, resolve, and render titles / descriptions / keywords / icons. |
 | [`base`](_autosummary/enlace.base.html.md#module-enlace.base)                         | Core data structures for enlace platform configuration.                              |
+| [`body_limit`](_autosummary/enlace.body_limit.html.md#module-enlace.body_limit)             | A cap on request bodies, so no POST can make the gateway hold an arbitrary amount.   |
 | [`build`](_autosummary/enlace.build.html.md#module-enlace.build)                       | Run and validate declarative app builds from `app.toml` `[build]`.                   |
 | [`compose`](_autosummary/enlace.compose.html.md#module-enlace.compose)                   | ASGI app composition for enlace.                                                     |
 | [`data_mounts`](_autosummary/enlace.data_mounts.html.md#module-enlace.data_mounts)           | Read-only data directories served under an app's route (app.toml `[data_mounts]`).   |
@@ -5265,7 +5417,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 14:54 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/0112f1f3be8ae81e5dd28aedb93e68de7064e75d"><code>0112f1f</code></a> on branch <code>main</code>, for **enlace 0.1.77** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 14:57 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299"><code>740873c</code></a> on branch <code>main</code>, for **enlace 0.1.78** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5274,7 +5426,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/0112f1f3be8ae81e5dd28aedb93e68de7064e75d"><code>0112f1f3be8ae81e5dd28aedb93e68de7064e75d</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299"><code>740873cd449fa4cb5b9529be34ce17208e83e299</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5285,9 +5437,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533018211">47533018211</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47533298152">47533298152</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0112f1f3be8ae81e5dd28aedb93e68de7064e75d</code> (in the history of the built commit) |
+| Event commit | <code>740873cd449fa4cb5b9529be34ce17208e83e299</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5312,13 +5464,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.77/">0.1.77</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.78/">0.1.78</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 0112f1f3be8ae81e5dd28aedb93e68de7064e75d
+git checkout 740873cd449fa4cb5b9529be34ce17208e83e299
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -22,6 +22,7 @@ enlace.base
    .. autosummary::
    
       AppConfig
+      AppHttpConfig
       AppImportError
       BuildConfig
       ConventionsConfig

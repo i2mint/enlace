@@ -63,6 +63,7 @@
    app_identity
    appmeta
    base
+   body_limit
    build
    compose
    data_mounts

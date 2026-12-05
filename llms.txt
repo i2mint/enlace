@@ -14,6 +14,7 @@
 - [enlace.app_identity](_autosummary/enlace.app_identity.html.md): The app identity checklist: what every public-facing app’s page must carry.
 - [enlace.appmeta](_autosummary/enlace.appmeta.html.md): App metadata: harvest, resolve, and render titles / descriptions / keywords / icons.
 - [enlace.base](_autosummary/enlace.base.html.md): Core data structures for enlace platform configuration.
+- [enlace.body_limit](_autosummary/enlace.body_limit.html.md): A cap on request bodies, so no POST can make the gateway hold an arbitrary amount.
 - [enlace.build](_autosummary/enlace.build.html.md): Run and validate declarative app builds from &#96;app.toml&#96; &#96;&#91;build&#93;&#96;.
 - [enlace.compose](_autosummary/enlace.compose.html.md): ASGI app composition for enlace.
 - [enlace.data_mounts](_autosummary/enlace.data_mounts.html.md): Read-only data directories served under an app’s route (app.toml &#96;&#91;data_mounts&#93;&#96;).
@@ -33,7 +34,7 @@
 - [enlace.supervise](_autosummary/enlace.supervise.html.md): Dev-mode process supervisor for enlace.
 - [enlace.util](_autosummary/enlace.util.html.md): Internal helpers for enlace.
 - [For AI agents](ai-agents.html.md): &#96;enlace&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 14:54 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-05 14:57 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
 
 ## Optional
 

@@ -208,6 +208,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.app_identity.html">enlace.app_identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.appmeta.html">enlace.appmeta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.base.html">enlace.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.body_limit.html">enlace.body_limit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
@@ -859,6 +860,14 @@
         <span class="n">fields</span><span class="p">[</span><span class="s2">"page_from_package"</span><span class="p">]</span> <span class="o">=</span> <span class="n">PackagePageConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">page</span><span class="p">)</span>
         <span class="n">provenance</span><span class="p">[</span><span class="s2">"page_from_package"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"override: app.toml"</span>
 
+    <span class="c1"># [http] — strict, like [analytics]: a typo'd key fails discovery loudly.</span>
+    <span class="n">http_table</span> <span class="o">=</span> <span class="n">toml_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">http_table</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppHttpConfig</span>
+
+        <span class="n">fields</span><span class="p">[</span><span class="s2">"http"</span><span class="p">]</span> <span class="o">=</span> <span class="n">AppHttpConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">http_table</span><span class="p">)</span>
+        <span class="n">provenance</span><span class="p">[</span><span class="s2">"http"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"override: app.toml [http]"</span>
+
     <span class="c1"># [rate_limit] — "[METHOD] /path" = "N/unit"; validated by AppConfig.</span>
     <span class="n">rate_limit_table</span> <span class="o">=</span> <span class="n">toml_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rate_limit"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">rate_limit_table</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1043,7 +1052,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=bdbf2ca9"></script>
+</div><script src="../../_static/documentation_options.js?v=1fc8ddee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

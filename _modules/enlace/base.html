@@ -208,6 +208,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.app_identity.html">enlace.app_identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.appmeta.html">enlace.appmeta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.base.html">enlace.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.body_limit.html">enlace.body_limit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
@@ -308,6 +309,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.analytics</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppAnalyticsConfig</span><span class="p">,</span> <span class="n">PlatformAnalyticsConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.appmeta</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppMetaConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enlace.body_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_MAX_BODY_BYTES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.package_page</span><span class="w"> </span><span class="kn">import</span> <span class="n">PackagePageConfig</span>
 
 <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">version_info</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">11</span><span class="p">):</span>
@@ -492,6 +494,33 @@
 
 
 
+<div class="viewcode-block" id="AppHttpConfig">
+<a class="viewcode-back" href="../../_autosummary/enlace.base.html#enlace.AppHttpConfig">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">AppHttpConfig</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""An app's ``[http]`` table in ``app.toml``: how enlace treats its requests.</span>
+
+<span class="sd">    Strict: a misspelt key or a non-integer value fails discovery rather than</span>
+<span class="sd">    being ignored or coerced.</span>
+
+<span class="sd">    &gt;&gt;&gt; AppHttpConfig(max_body_bytes=50_000_000).max_body_bytes</span>
+<span class="sd">    50000000</span>
+<span class="sd">    """</span>
+
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+
+    <span class="n">max_body_bytes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">ge</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Largest request body the app accepts, in bytes; a larger one gets "</span>
+            <span class="s2">"413 before the app reads it. Unset: the platform's "</span>
+            <span class="s2">"``max_body_bytes``. ``0``: no cap. See enlace.body_limit."</span>
+        <span class="p">),</span>
+    <span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="AppConfig">
 <a class="viewcode-back" href="../../_autosummary/enlace.base.html#enlace.AppConfig">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AppConfig</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
@@ -554,6 +583,9 @@
     <span class="c1"># (app.toml's [response_headers] table, "sub-path" = {header = value}, "/"</span>
     <span class="c1"># for the whole app). Off unless declared. See enlace.response_headers.</span>
     <span class="n">response_headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="c1"># How enlace treats the app's requests (app.toml's [http] table), e.g. a</span>
+    <span class="c1"># larger body cap for an upload app. See enlace.body_limit.</span>
+    <span class="n">http</span><span class="p">:</span> <span class="n">AppHttpConfig</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">AppHttpConfig</span><span class="p">)</span>
     <span class="c1"># Read-only data directories served under the app's route (app.toml's</span>
     <span class="c1"># [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.</span>
     <span class="n">data_mounts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -865,6 +897,16 @@
     <span class="c1"># reaches the gateway over a unix socket (uvicorn --uds). Off: such clients</span>
     <span class="c1"># share one "unknown" bucket. See enlace.ratelimit.</span>
     <span class="n">trust_unix_socket</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">max_body_bytes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="n">DEFAULT_MAX_BODY_BYTES</span><span class="p">,</span>
+        <span class="n">ge</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Largest request body any app accepts, in bytes, unless its app.toml "</span>
+            <span class="s2">"``[http] max_body_bytes`` says otherwise; a larger one gets 413 "</span>
+            <span class="s2">"before it is read. ``0``: no platform-wide cap. See enlace.body_limit."</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
     <span class="n">foreign_tables</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
@@ -1089,7 +1131,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=bdbf2ca9"></script>
+</div><script src="../../_static/documentation_options.js?v=1fc8ddee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

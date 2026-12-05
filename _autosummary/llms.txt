@@ -12,6 +12,7 @@
 - [enlace.app_identity](enlace.app_identity.html.md): The app identity checklist: what every public-facing app’s page must carry.
 - [enlace.appmeta](enlace.appmeta.html.md): App metadata: harvest, resolve, and render titles / descriptions / keywords / icons.
 - [enlace.base](enlace.base.html.md): Core data structures for enlace platform configuration.
+- [enlace.body_limit](enlace.body_limit.html.md): A cap on request bodies, so no POST can make the gateway hold an arbitrary amount.
 - [enlace.build](enlace.build.html.md): Run and validate declarative app builds from &#96;app.toml&#96; &#96;&#91;build&#93;&#96;.
 - [enlace.compose](enlace.compose.html.md): ASGI app composition for enlace.
 - [enlace.data_mounts](enlace.data_mounts.html.md): Read-only data directories served under an app’s route (app.toml &#96;&#91;data_mounts&#93;&#96;).

@@ -420,6 +420,20 @@ Without `trusted_proxies`, the ASGI peer address is used as is: behind a proxy t
 
 The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBucketLimiter`, `SlidingWindowLimiter`, `RedisLimiter`) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them.
 
+### Request-body cap
+
+Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in `app.toml`, and the platform’s default is set in `platform.toml` (`0` means no cap, in either):
+
+```toml
+[http]                      # app.toml
+max_body_bytes = 50_000_000
+
+[platform]                  # platform.toml
+max_body_bytes = 1_048_576
+```
+
+An app’s cap covers its API and its page; paths no app owns (such as `/auth/*`) get the platform’s. The middleware is `enlace.body_limit.BodyLimitMiddleware`, pure ASGI, and it buffers nothing.
+
 ### Response headers and cross-origin isolation
 
 An app can have enlace add headers to every response under a sub-path of itself, with no code in the app. A page that needs `SharedArrayBuffer` (threaded WebAssembly, memory shared with an `AudioWorklet`) must be cross-origin isolated, and one line in its `app.toml` does it:

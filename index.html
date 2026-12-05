@@ -211,6 +211,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.app_identity.html">enlace.app_identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.appmeta.html">enlace.appmeta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.base.html">enlace.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.body_limit.html">enlace.body_limit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
@@ -728,6 +729,18 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 <p>Without <code class="docutils literal notranslate"><span class="pre">trusted_proxies</span></code>, the ASGI peer address is used as is: behind a proxy that is the proxy’s own address (unless the server already resolves forwarded headers), so every client would share one bucket. Paths are normalised before matching, a <code class="docutils literal notranslate"><span class="pre">GET</span></code> rule also covers <code class="docutils literal notranslate"><span class="pre">HEAD</span></code>, CORS preflights are never counted, and a websocket handshake over the limit is closed with code 1008. Buckets live in memory per process, so N workers allow up to N times the declared rate: it bounds abuse rather than enforcing an exact quota. <code class="docutils literal notranslate"><span class="pre">enlace.ratelimit.RateLimitMiddleware(make_limiter=...)</span></code> is the seam for a shared limiter: <code class="docutils literal notranslate"><span class="pre">make_limiter=lambda</span> <span class="pre">rate:</span> <span class="pre">RedisLimiter(client,</span> <span class="pre">rate)</span></code> (with the <code class="docutils literal notranslate"><span class="pre">enlace[redis]</span></code> extra) gives one count across every worker and host, each rule keeping its own count.</p>
 <p>The client-address and limiter pieces (<code class="docutils literal notranslate"><span class="pre">client_address</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket_key</span></code>, <code class="docutils literal notranslate"><span class="pre">TokenBucketLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">SlidingWindowLimiter</span></code>, <code class="docutils literal notranslate"><span class="pre">RedisLimiter</span></code>) import only the standard library and are usable outside enlace’s middleware; heed’s public feedback endpoint uses them.</p>
 </section>
+<section id="request-body-cap">
+<h3>Request-body cap<a class="headerlink" href="#request-body-cap" title="Link to this heading">¶</a></h3>
+<p>Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets <code class="docutils literal notranslate"><span class="pre">413</span></code> before the app reads it: at once when its <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>, and the platform’s default is set in <code class="docutils literal notranslate"><span class="pre">platform.toml</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> means no cap, in either):</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[http]</span><span class="w">                      </span><span class="c1"># app.toml</span>
+<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">50_000_000</span>
+
+<span class="k">[platform]</span><span class="w">                  </span><span class="c1"># platform.toml</span>
+<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1_048_576</span>
+</pre></div>
+</div>
+<p>An app’s cap covers its API and its page; paths no app owns (such as <code class="docutils literal notranslate"><span class="pre">/auth/*</span></code>) get the platform’s. The middleware is <code class="docutils literal notranslate"><span class="pre">enlace.body_limit.BodyLimitMiddleware</span></code>, pure ASGI, and it buffers nothing.</p>
+</section>
 <section id="response-headers-and-cross-origin-isolation">
 <h3>Response headers and cross-origin isolation<a class="headerlink" href="#response-headers-and-cross-origin-isolation" title="Link to this heading">¶</a></h3>
 <p>An app can have enlace add headers to every response under a sub-path of itself, with no code in the app. A page that needs <code class="docutils literal notranslate"><span class="pre">SharedArrayBuffer</span></code> (threaded WebAssembly, memory shared with an <code class="docutils literal notranslate"><span class="pre">AudioWorklet</span></code>) must be cross-origin isolated, and one line in its <code class="docutils literal notranslate"><span class="pre">app.toml</span></code> does it:</p>
@@ -779,7 +792,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 14:54 UTC from <a href="https://github.com/i2mint/enlace/commit/0112f1f3be8ae81e5dd28aedb93e68de7064e75d">0112f1f</a> (main) · enlace 0.1.77 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 14:57 UTC from <a href="https://github.com/i2mint/enlace/commit/740873cd449fa4cb5b9529be34ce17208e83e299">740873c</a> (main) · enlace 0.1.78 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -845,6 +858,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 <li><a class="reference internal" href="#app-icons-tab-home-screen-launcher">App icons (tab, home screen, launcher)</a></li>
 <li><a class="reference internal" href="#privacy-first-analytics">Privacy-first analytics</a></li>
 <li><a class="reference internal" href="#per-client-rate-limits">Per-client rate limits</a></li>
+<li><a class="reference internal" href="#request-body-cap">Request-body cap</a></li>
 <li><a class="reference internal" href="#response-headers-and-cross-origin-isolation">Response headers and cross-origin isolation</a></li>
 <li><a class="reference internal" href="#data-mounts">Data mounts</a></li>
 <li><a class="reference internal" href="#deploy-manifest-meta">Deploy manifest (<code class="docutils literal notranslate"><span class="pre">/_meta</span></code>)</a></li>
@@ -862,7 +876,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=bdbf2ca9"></script>
+</div><script src="_static/documentation_options.js?v=1fc8ddee"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

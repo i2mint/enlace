@@ -207,6 +207,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.app_identity.html">enlace.app_identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.appmeta.html">enlace.appmeta</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.base.html">enlace.base</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.body_limit.html">enlace.body_limit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
@@ -271,6 +272,8 @@
   <h2>A</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="_autosummary/enlace.body_limit.html#enlace.body_limit.add_body_limit">add_body_limit() (in module enlace.body_limit)</a>
+</li>
         <li><a href="_autosummary/enlace.analytics.html#enlace.analytics.Analytics.add_middleware">add_middleware() (enlace.analytics.Analytics method)</a>
 </li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.add_rate_limits">add_rate_limits() (in module enlace.ratelimit)</a>
@@ -323,6 +326,8 @@
         </ul></li>
         <li><a href="_autosummary/enlace.discover.html#enlace.discover.AppDiscoverer">AppDiscoverer (class in enlace.discover)</a>
 </li>
+        <li><a href="_autosummary/enlace.base.html#enlace.base.AppHttpConfig">AppHttpConfig (class in enlace.base)</a>
+</li>
         <li><a href="_autosummary/enlace.app_icons.html#enlace.app_icons.AppIconLinksMiddleware">AppIconLinksMiddleware (class in enlace.app_icons)</a>
 </li>
         <li><a href="_autosummary/enlace.html#enlace.AppImportError">AppImportError (class in enlace)</a>
@@ -356,6 +361,10 @@
         <li><a href="_autosummary/enlace.strategies.html#enlace.strategies.BackendStrategy">BackendStrategy (class in enlace.strategies)</a>
 </li>
         <li><a href="_autosummary/enlace.supervise.html#enlace.supervise.ManagedProcess.backoff_delay">backoff_delay() (enlace.supervise.ManagedProcess method)</a>
+</li>
+        <li><a href="_autosummary/enlace.body_limit.html#enlace.body_limit.body_limits_for_apps">body_limits_for_apps() (in module enlace.body_limit)</a>
+</li>
+        <li><a href="_autosummary/enlace.body_limit.html#enlace.body_limit.BodyLimitMiddleware">BodyLimitMiddleware (class in enlace.body_limit)</a>
 </li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.bucket_key">bucket_key() (in module enlace.ratelimit)</a>
 </li>
@@ -462,6 +471,8 @@
         <li><a href="_autosummary/enlace.analytics.html#enlace.analytics.default_analytics_store">default_analytics_store() (in module enlace.analytics)</a>
 </li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.DEFAULT_IPV6_PREFIX">DEFAULT_IPV6_PREFIX (in module enlace.ratelimit)</a>
+</li>
+        <li><a href="_autosummary/enlace.body_limit.html#enlace.body_limit.DEFAULT_MAX_BODY_BYTES">DEFAULT_MAX_BODY_BYTES (in module enlace.body_limit)</a>
 </li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.DEFAULT_MAX_KEYS">DEFAULT_MAX_KEYS (in module enlace.ratelimit)</a>
 </li>
@@ -617,6 +628,13 @@
 </li>
         </ul></li>
         <li>
+    enlace.body_limit
+
+        <ul>
+          <li><a href="_autosummary/enlace.body_limit.html#module-enlace.body_limit">module</a>
+</li>
+        </ul></li>
+        <li>
     enlace.build
 
         <ul>
@@ -665,6 +683,8 @@
           <li><a href="_autosummary/enlace.doctor.html#module-enlace.doctor">module</a>
 </li>
         </ul></li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     enlace.frontend
 
@@ -672,8 +692,6 @@
           <li><a href="_autosummary/enlace.frontend.html#module-enlace.frontend">module</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li>
     enlace.gzip_selective
 
@@ -984,6 +1002,8 @@
 </li>
         <li><a href="_autosummary/enlace.strategies.html#enlace.strategies.Lifecycle">Lifecycle (class in enlace.strategies)</a>
 </li>
+        <li><a href="_autosummary/enlace.body_limit.html#enlace.body_limit.BodyLimitMiddleware.limit_for">limit_for() (enlace.body_limit.BodyLimitMiddleware method)</a>
+</li>
         <li><a href="_autosummary/enlace.ratelimit.html#enlace.ratelimit.Limiter">Limiter (class in enlace.ratelimit)</a>
 </li>
         <li><a href="_autosummary/enlace.html#enlace.load_manifest">load_manifest() (in module enlace)</a>
@@ -1075,6 +1095,8 @@
 </li>
           <li><a href="_autosummary/enlace.base.html#enlace.base.AppConfig.model_config">(enlace.base.AppConfig attribute)</a>
 </li>
+          <li><a href="_autosummary/enlace.base.html#enlace.base.AppHttpConfig.model_config">(enlace.base.AppHttpConfig attribute)</a>
+</li>
           <li><a href="_autosummary/enlace.base.html#enlace.base.AppImportError.model_config">(enlace.base.AppImportError attribute)</a>
 </li>
           <li><a href="_autosummary/enlace.base.html#enlace.base.BuildConfig.model_config">(enlace.base.BuildConfig attribute)</a>
@@ -1137,6 +1159,8 @@
           <li><a href="_autosummary/enlace.appmeta.html#module-enlace.appmeta">enlace.appmeta</a>
 </li>
           <li><a href="_autosummary/enlace.base.html#module-enlace.base">enlace.base</a>
+</li>
+          <li><a href="_autosummary/enlace.body_limit.html#module-enlace.body_limit">enlace.body_limit</a>
 </li>
           <li><a href="_autosummary/enlace.build.html#module-enlace.build">enlace.build</a>
 </li>
@@ -1547,7 +1571,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=bdbf2ca9"></script>
+</div><script src="_static/documentation_options.js?v=1fc8ddee"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

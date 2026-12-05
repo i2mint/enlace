@@ -1,0 +1,25 @@
+enlace.body\_limit
+==================
+
+.. automodule:: enlace.body_limit
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DEFAULT_MAX_BODY_BYTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add_body_limit
+      body_limits_for_apps
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      BodyLimitMiddleware
+   
