@@ -1,4 +1,4 @@
-> built 2026-12-05 03:25 UTC from 871f15f (main) · enlace 0.1.75. Details: build_info.json
+> built 2026-12-05 04:01 UTC from c832ce2 (main) · enlace 0.1.76. Details: build_info.json
 
 # index.html.md
 
@@ -5265,16 +5265,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 03:25 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/871f15ff29f5de56d7f605fb21b103cb0ccc1d1a"><code>871f15f</code></a> on branch <code>main</code>, for **enlace 0.1.75** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 04:01 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/c832ce291adb2eac158809a79eea566c5b153d0e"><code>c832ce2</code></a> on branch <code>main</code>, for **enlace 0.1.76** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.76) is behind the latest release on PyPI (0.1.77): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/871f15ff29f5de56d7f605fb21b103cb0ccc1d1a"><code>871f15ff29f5de56d7f605fb21b103cb0ccc1d1a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/c832ce291adb2eac158809a79eea566c5b153d0e"><code>c832ce291adb2eac158809a79eea566c5b153d0e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5285,9 +5287,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47473003347">47473003347</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47476166054">47476166054</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>871f15ff29f5de56d7f605fb21b103cb0ccc1d1a</code> (in the history of the built commit) |
+| Event commit | <code>c832ce291adb2eac158809a79eea566c5b153d0e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5312,13 +5314,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.75/">0.1.75</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.77/">0.1.77</a>, newer than the documented version (0.1.76).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 871f15ff29f5de56d7f605fb21b103cb0ccc1d1a
+git checkout c832ce291adb2eac158809a79eea566c5b153d0e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

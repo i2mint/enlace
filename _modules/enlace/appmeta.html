@@ -298,6 +298,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">binascii</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
@@ -884,6 +885,17 @@
     <span class="k">return</span> <span class="n">spec</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"http://"</span><span class="p">,</span> <span class="s2">"https://"</span><span class="p">,</span> <span class="s2">"//"</span><span class="p">))</span>
 
 
+<span class="nd">@functools</span><span class="o">.</span><span class="n">lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1024</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_file_digest</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mtime_ns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A hash of the file's bytes, read once per ``(path, mtime_ns, size)``.</span>
+
+<span class="sd">    The stat triple is only the cache key: it never reaches the token, so a</span>
+<span class="sd">    token (sent to anyone who can see the app) does not tell when the file was</span>
+<span class="sd">    written, and an identical re-deploy keeps the same token.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_short_hash</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_short_hash</span><span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">hasher</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
@@ -1000,10 +1012,12 @@
 <span class="sd">    result to stay under the app dir and be a real file with an allowed</span>
 <span class="sd">    extension.</span>
 
-<span class="sd">    The cache token is derived from the file's ``(content_type, mtime, size)``,</span>
-<span class="sd">    not its bytes — so ``/_apps`` can compute every app's ``?v=`` from a cheap</span>
-<span class="sd">    ``stat`` (``token_only=True``) instead of reading 27 files on every hit,</span>
-<span class="sd">    while still busting the cache when a file is edited or replaced in place.</span>
+<span class="sd">    The cache token is a hash of the file's content type and bytes, the bytes</span>
+<span class="sd">    read once per ``(mtime, size)`` (:func:`_file_digest`), so ``/_apps`` computes</span>
+<span class="sd">    every app's ``?v=`` from a cheap ``stat`` (``token_only=True``) on later hits,</span>
+<span class="sd">    while still busting the cache when a file is edited or replaced in place. The</span>
+<span class="sd">    token is never derived from the mtime: anyone who can see an app gets its</span>
+<span class="sd">    icon's token, and it must not tell when the app was last deployed.</span>
 <span class="sd">    ``ValueError`` is caught alongside ``OSError`` because a NUL byte in the spec</span>
 <span class="sd">    raises it — that must fall through to the monogram, never 500.</span>
 <span class="sd">    """</span>
@@ -1026,8 +1040,7 @@
         <span class="n">token</span> <span class="o">=</span> <span class="n">_short_hash</span><span class="p">(</span>
             <span class="sa">b</span><span class="s2">"file"</span><span class="p">,</span>
             <span class="n">content_type</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_size</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+            <span class="n">_file_digest</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">candidate</span><span class="p">),</span> <span class="n">st</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">,</span> <span class="n">st</span><span class="o">.</span><span class="n">st_size</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
         <span class="p">)</span>
         <span class="n">body</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">token_only</span> <span class="k">else</span> <span class="n">candidate</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
@@ -1205,7 +1218,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=344ec224"></script>
+</div><script src="../../_static/documentation_options.js?v=14ff58cf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
