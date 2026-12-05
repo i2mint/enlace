@@ -68,6 +68,7 @@ enlace/
 ├── strategies.py  # BackendStrategy registry: one strategy per mode, register_strategy for plugins
 ├── compose.py     # build_backend(): mounts ASGI sub-apps, proxy routes, static files
 ├── degraded.py    # load_or_stub(): loud-and-local 500 stub for an asgi app that fails to load
+├── body_limit.py  # Request-body cap: 413 over [platform]/app.toml [http] max_body_bytes, pure ASGI
 ├── response_headers.py # app.toml [response_headers] / cross_origin_isolated: per-app headers (COOP/COEP)
 ├── access.py      # can_see_app / can_open_app / is_user_allowed: the ONE access predicate (launcher + auth gate)
 ├── proxy.py       # Lightweight ASGI reverse proxy for process/external backends (httpx)

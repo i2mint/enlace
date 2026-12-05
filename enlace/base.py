@@ -42,6 +42,7 @@ from pydantic import (
 
 from enlace.analytics import AppAnalyticsConfig, PlatformAnalyticsConfig
 from enlace.appmeta import AppMetaConfig
+from enlace.body_limit import DEFAULT_MAX_BODY_BYTES
 from enlace.package_page import PackagePageConfig
 
 if sys.version_info >= (3, 11):
@@ -208,6 +209,28 @@ class AppImportError(BaseModel):
         return f"{self.exception_type}: {self.message}"
 
 
+class AppHttpConfig(BaseModel):
+    """An app's ``[http]`` table in ``app.toml``: how enlace treats its requests.
+
+    Strict: a misspelt key fails discovery rather than being ignored.
+
+    >>> AppHttpConfig(max_body_bytes=50_000_000).max_body_bytes
+    50000000
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_body_bytes: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Largest request body the app accepts, in bytes; a larger one gets "
+            "413 before the app reads it. Unset: the platform's "
+            "``max_body_bytes``. ``0``: no cap. See enlace.body_limit."
+        ),
+    )
+
+
 class AppConfig(BaseModel):
     """Resolved configuration for a single discovered app.
 
@@ -268,6 +291,9 @@ class AppConfig(BaseModel):
     # (app.toml's [response_headers] table, "sub-path" = {header = value}, "/"
     # for the whole app). Off unless declared. See enlace.response_headers.
     response_headers: dict[str, dict[str, str]] = Field(default_factory=dict)
+    # How enlace treats the app's requests (app.toml's [http] table), e.g. a
+    # larger body cap for an upload app. See enlace.body_limit.
+    http: AppHttpConfig = Field(default_factory=AppHttpConfig)
     # Read-only data directories served under the app's route (app.toml's
     # [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.
     data_mounts: dict[str, str] = Field(default_factory=dict)
@@ -576,6 +602,15 @@ class PlatformConfig(BaseModel):
     # reaches the gateway over a unix socket (uvicorn --uds). Off: such clients
     # share one "unknown" bucket. See enlace.ratelimit.
     trust_unix_socket: bool = False
+    max_body_bytes: int = Field(
+        default=DEFAULT_MAX_BODY_BYTES,
+        ge=0,
+        description=(
+            "Largest request body any app accepts, in bytes, unless its app.toml "
+            "``[http] max_body_bytes`` says otherwise; a larger one gets 413 "
+            "before it is read. ``0``: no platform-wide cap. See enlace.body_limit."
+        ),
+    )
     foreign_tables: list[str] = Field(
         default_factory=list,
         description=(

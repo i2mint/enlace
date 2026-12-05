@@ -188,6 +188,13 @@ def build_backend(
 
     add_rate_limits(parent, config)
 
+    # The request-body cap ([platform] / app.toml [http] max_body_bytes): a
+    # body over it gets 413 before any app reads it. Inside CORS, so a
+    # cross-origin caller can read the 413 (enlace.body_limit).
+    from enlace.body_limit import add_body_limit
+
+    add_body_limit(parent, config)
+
     # CORS on the parent only — sub-apps must NOT add their own CORS
     _add_cors(parent, config.cors_origins)
 

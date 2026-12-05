@@ -581,6 +581,14 @@ def _overlay_toml_fields(
         fields["page_from_package"] = PackagePageConfig.model_validate(page)
         provenance["page_from_package"] = "override: app.toml"
 
+    # [http] — strict, like [analytics]: a typo'd key fails discovery loudly.
+    http_table = toml_data.get("http")
+    if http_table is not None:
+        from enlace.base import AppHttpConfig
+
+        fields["http"] = AppHttpConfig.model_validate(http_table)
+        provenance["http"] = "override: app.toml [http]"
+
     # [rate_limit] — "[METHOD] /path" = "N/unit"; validated by AppConfig.
     rate_limit_table = toml_data.get("rate_limit")
     if rate_limit_table is not None:
