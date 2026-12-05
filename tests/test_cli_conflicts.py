@@ -80,3 +80,26 @@ def test_show_config_prints_the_conflict(apps_sharing_a_route):
 
     assert result.returncode == 0, result.stderr
     assert "Route conflict" in result.stdout
+
+
+def test_listing_verbs_name_the_conflict_on_stderr(apps_sharing_a_route):
+    for verb in ("list-apps", "app-meta"):
+        result = _run_cli(apps_sharing_a_route, verb)
+        assert result.returncode == 0, (verb, result.stderr)
+        assert "warning: Route conflict" in result.stderr, verb
+
+
+def test_a_name_conflict_across_two_dirs_is_reported(tmp_path):
+    for group in ("one", "two"):
+        d = tmp_path / group / "same"
+        d.mkdir(parents=True)
+        (d / "server.py").write_text(_make_app_code("same"))
+        (d / "app.toml").write_text(f'route = "/api/{group}"\n')
+    config = discover_apps(
+        PlatformConfig(apps_dirs=[tmp_path / "one", tmp_path / "two"]),
+        on_conflict="record",
+    )
+    (conflict,) = config.check_conflicts()
+    assert conflict.startswith("Name conflict: 'same'")
+    with pytest.raises(RuntimeError, match="Name conflict"):
+        discover_apps(PlatformConfig(apps_dirs=[tmp_path / "one", tmp_path / "two"]))

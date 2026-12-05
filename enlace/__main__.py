@@ -79,6 +79,12 @@ def _build_config(
     )
 
 
+def _warn_conflicts(config: PlatformConfig) -> None:
+    """Name each conflict on stderr: a listing verb must not show them silently."""
+    for conflict in config.check_conflicts():
+        print(f"warning: {conflict} (run `enlace check`)", file=sys.stderr)
+
+
 def _import_error_lines(config: PlatformConfig) -> list[str]:
     """One line per app whose entry module failed to import, or an empty list."""
     return [
@@ -297,6 +303,7 @@ def list_apps(
         on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
         on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
+    _warn_conflicts(config)
 
     if not config.apps:
         print("No apps discovered.")
@@ -620,6 +627,7 @@ def app_meta(
         on_import_error=_DIAGNOSTIC_IMPORT_POLICY,
         on_conflict=_DIAGNOSTIC_CONFLICT_POLICY,
     )
+    _warn_conflicts(config)
     default_icon = config.app_meta.default_icon
 
     records = []
