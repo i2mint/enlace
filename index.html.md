@@ -468,6 +468,19 @@ samples = "${MYAPP_SAMPLES_DIR:-~/.local/share/samples/www}"
 
 Values expand `~` and `${VAR:-default}`. The mount sits under the app’s route, so the app’s access rules guard it. It is read-only, lists no directory, follows no symlink out of its root, supports `Range`, sends `Cache-Control: private, max-age=86400`, and answers `404` (never the SPA `index.html`) for a missing file or directory; `enlace doctor` warns about a missing directory and `enlace show-config` lists the mounts.
 
+### Serving a folder of the app’s data (`[data]`)
+
+An app whose server side only hands out files from its data folder needs no `server.py`. Declare the folder in `app.toml`:
+
+```toml
+[data]
+root = "myapp"            # ~/.local/share/myapp ($XDG_DATA_HOME/myapp); default: the app's name
+serve = ["spaces"]        # GET /api/myapp/spaces/<path>  ->  <root>/spaces/<path>
+listing = false           # true: GET /api/myapp/spaces/ answers a JSON listing
+```
+
+`root` is a plain name or an absolute path (`~`, `${VAR}` and `${VAR:-default}` expand); each `serve` entry is a plain sub-path of it. The route sits under the app’s `route_prefix`, so the app’s access gate guards it (a protected app answers `401` without a session). It is read-only (`GET`/`HEAD`), refuses `..` and any hidden file or folder, follows no symlink out of the folder, takes the content type from the extension, answers `Range`, and is always `Cache-Control: private, max-age=86400`. A missing file or folder is a `404`; `enlace doctor` warns about a missing folder and `enlace show-config` lists what is served. With `listing = true`, a folder’s URL answers `{"entries": [{"name", "type": "dir"|"file", "size"}]}` (no hidden entries, no link that leaves the folder or points at a hidden entry; at most 1000, then `"truncated": true`; always `Cache-Control: private, no-cache`). A root that is unset (`${VAR}` with no default) or sits at the filesystem top is refused: the app serves nothing and the rest of the platform starts. For large files that live outside the data root, use `[data_mounts]` above.
+
 ### Deploy manifest (`/_meta`)
 
 enlace answers “what is actually deployed?” via an always-on, cheap manifest layer. Every mounted app gets a `/_meta` endpoint (plus a platform-level `/_meta`), and every response carries `X-Deploy-*` headers: the app’s on a response the app (or its mount) served, the platform’s on one a compose-time plugin answered itself, so an auth gate’s refusal says which deploy refused it without naming the app behind the gate. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into `{manifest_dir}/{app}.json`; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.

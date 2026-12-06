@@ -212,6 +212,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_serve.html">enlace.data_serve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -311,6 +312,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.analytics</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppAnalyticsConfig</span><span class="p">,</span> <span class="n">PlatformAnalyticsConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.appmeta</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppMetaConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.body_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_MAX_BODY_BYTES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">enlace.data_serve</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppDataConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.package_page</span><span class="w"> </span><span class="kn">import</span> <span class="n">PackagePageConfig</span>
 
 <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">version_info</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">11</span><span class="p">):</span>
@@ -590,6 +592,9 @@
     <span class="c1"># Read-only data directories served under the app's route (app.toml's</span>
     <span class="c1"># [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.</span>
     <span class="n">data_mounts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="c1"># A subfolder of the app's data root served read-only under its API route</span>
+    <span class="c1"># (app.toml's [data] table: root, serve, listing). See enlace.data_serve.</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">AppDataConfig</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">AppDataConfig</span><span class="p">)</span>
     <span class="c1"># Serve the app (true) or some of its sub-paths (a list, e.g. ["lab"])</span>
     <span class="c1"># cross-origin isolated: COOP + COEP + CORP, so its pages get</span>
     <span class="c1"># SharedArrayBuffer. Off by default: it stops third-party embeds loading.</span>
@@ -1133,7 +1138,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=55a58f6b"></script>
+</div><script src="../../_static/documentation_options.js?v=f7d27e2c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

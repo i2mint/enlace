@@ -1,0 +1,28 @@
+enlace.data\_serve
+==================
+
+.. automodule:: enlace.data_serve
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_LISTING
+      LISTING_CACHE_CONTROL
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      data_root
+      serve_prefix
+      served_folders
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      AppDataConfig
+      ServedFiles
+   

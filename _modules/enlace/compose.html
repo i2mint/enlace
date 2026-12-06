@@ -212,6 +212,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.data_serve.html">enlace.data_serve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -587,6 +588,23 @@
         <span class="k">for</span> <span class="n">sub_path</span><span class="p">,</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">resolve_data_mounts</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">parent</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">data_mount_prefix</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">sub_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">DataFiles</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
+            <span class="p">)</span>
+
+    <span class="c1"># Folders of an app's data root (app.toml [data] serve) under its API route,</span>
+    <span class="c1"># read-only and behind the same gate as the app. Before the apps, so a missing</span>
+    <span class="c1"># file is a 404 and a declared folder wins over a route of the app's own.</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.data_serve</span><span class="w"> </span><span class="kn">import</span> <span class="n">ServedFiles</span><span class="p">,</span> <span class="n">serve_prefix</span><span class="p">,</span> <span class="n">served_folders</span>
+
+    <span class="k">for</span> <span class="n">app_config</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">apps</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">folders</span> <span class="o">=</span> <span class="n">served_folders</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># one app's bad root never takes the platform down</span>
+            <span class="n">_logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"app </span><span class="si">%s</span><span class="s2">: [data] not served: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">app_config</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">sub_path</span><span class="p">,</span> <span class="n">directory</span> <span class="ow">in</span> <span class="n">folders</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">parent</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">serve_prefix</span><span class="p">(</span><span class="n">app_config</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">sub_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">ServedFiles</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="n">listing</span><span class="o">=</span><span class="n">app_config</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">listing</span><span class="p">),</span>
             <span class="p">)</span>
 
     <span class="n">app_mounts</span> <span class="o">=</span> <span class="p">{</span>
@@ -1652,7 +1670,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=55a58f6b"></script>
+</div><script src="../../_static/documentation_options.js?v=f7d27e2c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

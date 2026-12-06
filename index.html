@@ -215,6 +215,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.build.html">enlace.build</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.compose.html">enlace.compose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.data_mounts.html">enlace.data_mounts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.data_serve.html">enlace.data_serve</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.degraded.html">enlace.degraded</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.diagnose.html">enlace.diagnose</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/enlace.discover.html">enlace.discover</a></li>
@@ -768,6 +769,17 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 </div>
 <p>Values expand <code class="docutils literal notranslate"><span class="pre">~</span></code> and <code class="docutils literal notranslate"><span class="pre">${VAR:-default}</span></code>. The mount sits under the app’s route, so the app’s access rules guard it. It is read-only, lists no directory, follows no symlink out of its root, supports <code class="docutils literal notranslate"><span class="pre">Range</span></code>, sends <code class="docutils literal notranslate"><span class="pre">Cache-Control:</span> <span class="pre">private,</span> <span class="pre">max-age=86400</span></code>, and answers <code class="docutils literal notranslate"><span class="pre">404</span></code> (never the SPA <code class="docutils literal notranslate"><span class="pre">index.html</span></code>) for a missing file or directory; <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">doctor</span></code> warns about a missing directory and <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">show-config</span></code> lists the mounts.</p>
 </section>
+<section id="serving-a-folder-of-the-app-s-data-data">
+<span id="serving-a-folder-of-the-apps-data-data"></span><h3>Serving a folder of the app’s data (<code class="docutils literal notranslate"><span class="pre">[data]</span></code>)<a class="headerlink" href="#serving-a-folder-of-the-app-s-data-data" title="Link to this heading">¶</a></h3>
+<p>An app whose server side only hands out files from its data folder needs no <code class="docutils literal notranslate"><span class="pre">server.py</span></code>. Declare the folder in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[data]</span>
+<span class="n">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"myapp"</span><span class="w">            </span><span class="c1"># ~/.local/share/myapp ($XDG_DATA_HOME/myapp); default: the app's name</span>
+<span class="n">serve</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"spaces"</span><span class="p">]</span><span class="w">        </span><span class="c1"># GET /api/myapp/spaces/&lt;path&gt;  -&gt;  &lt;root&gt;/spaces/&lt;path&gt;</span>
+<span class="n">listing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">           </span><span class="c1"># true: GET /api/myapp/spaces/ answers a JSON listing</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">root</span></code> is a plain name or an absolute path (<code class="docutils literal notranslate"><span class="pre">~</span></code>, <code class="docutils literal notranslate"><span class="pre">${VAR}</span></code> and <code class="docutils literal notranslate"><span class="pre">${VAR:-default}</span></code> expand); each <code class="docutils literal notranslate"><span class="pre">serve</span></code> entry is a plain sub-path of it. The route sits under the app’s <code class="docutils literal notranslate"><span class="pre">route_prefix</span></code>, so the app’s access gate guards it (a protected app answers <code class="docutils literal notranslate"><span class="pre">401</span></code> without a session). It is read-only (<code class="docutils literal notranslate"><span class="pre">GET</span></code>/<code class="docutils literal notranslate"><span class="pre">HEAD</span></code>), refuses <code class="docutils literal notranslate"><span class="pre">..</span></code> and any hidden file or folder, follows no symlink out of the folder, takes the content type from the extension, answers <code class="docutils literal notranslate"><span class="pre">Range</span></code>, and is always <code class="docutils literal notranslate"><span class="pre">Cache-Control:</span> <span class="pre">private,</span> <span class="pre">max-age=86400</span></code>. A missing file or folder is a <code class="docutils literal notranslate"><span class="pre">404</span></code>; <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">doctor</span></code> warns about a missing folder and <code class="docutils literal notranslate"><span class="pre">enlace</span> <span class="pre">show-config</span></code> lists what is served. With <code class="docutils literal notranslate"><span class="pre">listing</span> <span class="pre">=</span> <span class="pre">true</span></code>, a folder’s URL answers <code class="docutils literal notranslate"><span class="pre">{&quot;entries&quot;:</span> <span class="pre">[{&quot;name&quot;,</span> <span class="pre">&quot;type&quot;:</span> <span class="pre">&quot;dir&quot;|&quot;file&quot;,</span> <span class="pre">&quot;size&quot;}]}</span></code> (no hidden entries, no link that leaves the folder or points at a hidden entry; at most 1000, then <code class="docutils literal notranslate"><span class="pre">&quot;truncated&quot;:</span> <span class="pre">true</span></code>; always <code class="docutils literal notranslate"><span class="pre">Cache-Control:</span> <span class="pre">private,</span> <span class="pre">no-cache</span></code>). A root that is unset (<code class="docutils literal notranslate"><span class="pre">${VAR}</span></code> with no default) or sits at the filesystem top is refused: the app serves nothing and the rest of the platform starts. For large files that live outside the data root, use <code class="docutils literal notranslate"><span class="pre">[data_mounts]</span></code> above.</p>
+</section>
 <section id="deploy-manifest-meta">
 <span id="deploy-manifest-_meta"></span><h3>Deploy manifest (<code class="docutils literal notranslate"><span class="pre">/_meta</span></code>)<a class="headerlink" href="#deploy-manifest-meta" title="Link to this heading">¶</a></h3>
 <p>enlace answers “what is actually deployed?” via an always-on, cheap manifest layer. Every mounted app gets a <code class="docutils literal notranslate"><span class="pre">/_meta</span></code> endpoint (plus a platform-level <code class="docutils literal notranslate"><span class="pre">/_meta</span></code>), and every response carries <code class="docutils literal notranslate"><span class="pre">X-Deploy-*</span></code> headers: the app’s on a response the app (or its mount) served, the platform’s on one a compose-time plugin answered itself, so an auth gate’s refusal says which deploy refused it without naming the app behind the gate. A deploy tool snapshots build identity (git SHA, deploy time, externals) at deploy time into <code class="docutils literal notranslate"><span class="pre">{manifest_dir}/{app}.json</span></code>; enlace owns the read paths and schema. This lets you tell whether the server is serving the SHA you think it is and whether the browser rendered the current build or a stale cache.</p>
@@ -794,7 +806,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-05 23:25 UTC from <a href="https://github.com/i2mint/enlace/commit/938d4567a154a3d0f0001d6566919dd6c433a69c">938d456</a> (main) · enlace 0.1.87 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 18:44 UTC from <a href="https://github.com/i2mint/enlace/commit/3011b5e1d57e678a1711d56ff061d54a7c15400e">3011b5e</a> (main) · enlace 0.1.88 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -863,6 +875,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 <li><a class="reference internal" href="#request-body-cap">Request-body cap</a></li>
 <li><a class="reference internal" href="#response-headers-and-cross-origin-isolation">Response headers and cross-origin isolation</a></li>
 <li><a class="reference internal" href="#data-mounts">Data mounts</a></li>
+<li><a class="reference internal" href="#serving-a-folder-of-the-app-s-data-data">Serving a folder of the app’s data (<code class="docutils literal notranslate"><span class="pre">[data]</span></code>)</a></li>
 <li><a class="reference internal" href="#deploy-manifest-meta">Deploy manifest (<code class="docutils literal notranslate"><span class="pre">/_meta</span></code>)</a></li>
 </ul>
 </li>
@@ -878,7 +891,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=55a58f6b"></script>
+</div><script src="_static/documentation_options.js?v=f7d27e2c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-05 23:25 UTC from 938d456 (main) · enlace 0.1.87. Details: build_info.json
+> built 2026-12-06 18:44 UTC from 3011b5e (main) · enlace 0.1.88. Details: build_info.json
 
 # index.html.md
 
@@ -471,6 +471,19 @@ samples = "${MYAPP_SAMPLES_DIR:-~/.local/share/samples/www}"
 ```
 
 Values expand `~` and `${VAR:-default}`. The mount sits under the app’s route, so the app’s access rules guard it. It is read-only, lists no directory, follows no symlink out of its root, supports `Range`, sends `Cache-Control: private, max-age=86400`, and answers `404` (never the SPA `index.html`) for a missing file or directory; `enlace doctor` warns about a missing directory and `enlace show-config` lists the mounts.
+
+### Serving a folder of the app’s data (`[data]`)
+
+An app whose server side only hands out files from its data folder needs no `server.py`. Declare the folder in `app.toml`:
+
+```toml
+[data]
+root = "myapp"            # ~/.local/share/myapp ($XDG_DATA_HOME/myapp); default: the app's name
+serve = ["spaces"]        # GET /api/myapp/spaces/<path>  ->  <root>/spaces/<path>
+listing = false           # true: GET /api/myapp/spaces/ answers a JSON listing
+```
+
+`root` is a plain name or an absolute path (`~`, `${VAR}` and `${VAR:-default}` expand); each `serve` entry is a plain sub-path of it. The route sits under the app’s `route_prefix`, so the app’s access gate guards it (a protected app answers `401` without a session). It is read-only (`GET`/`HEAD`), refuses `..` and any hidden file or folder, follows no symlink out of the folder, takes the content type from the extension, answers `Range`, and is always `Cache-Control: private, max-age=86400`. A missing file or folder is a `404`; `enlace doctor` warns about a missing folder and `enlace show-config` lists what is served. With `listing = true`, a folder’s URL answers `{"entries": [{"name", "type": "dir"|"file", "size"}]}` (no hidden entries, no link that leaves the folder or points at a hidden entry; at most 1000, then `"truncated": true`; always `Cache-Control: private, no-cache`). A root that is unset (`${VAR}` with no default) or sits at the filesystem top is refused: the app serves nothing and the rest of the platform starts. For large files that live outside the data root, use `[data_mounts]` above.
 
 ### Deploy manifest (`/_meta`)
 
@@ -1536,7 +1549,7 @@ owned by another tool, and `enlace doctor` reports the same list.
 | [`ConventionsConfig`](_autosummary/enlace.base.html.md#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
 | [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig)(\*[, apps_dir, apps_dirs, ...])     | Resolved configuration for the entire platform.                        |
 
-### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -2232,6 +2245,118 @@ ValueError: data_mounts key '../x' must be a plain sub-path like 'models' or 'a/
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/enlace.data_serve.html.md
+
+# enlace.data_serve
+
+Serve a subfolder of an app’s data root read-only (app.toml `[data]`).
+
+An app whose server side only hands out files from its data folder (an index
+and the images it points at, a routine’s folder of media) declares it instead
+of carrying a FastAPI route:
+
+```default
+[data]
+root = "myapp"            # ~/.local/share/myapp (default: the app's name)
+serve = ["spaces"]        # GET /api/myapp/spaces/<path> -> <root>/spaces/<path>
+listing = false           # true: GET /api/myapp/spaces/ answers a JSON listing
+```
+
+`root` is a plain name (under `$XDG_DATA_HOME`, else `~/.local/share`) or
+a path (`~`, `${VAR}` and `${VAR:-default}` expand; it must end up
+absolute). Each `serve` entry is a plain sub-path of it.
+
+The route sits under the app’s `route_prefix`, so whatever gate guards the
+app guards its files (enlace core enforces nothing: the auth plugin’s gate
+matches the prefix). It is read-only (`GET`/`HEAD`), follows no symlink
+out of its folder, refuses `..` and any hidden file or folder (a segment
+starting with `.`, also through a link), takes the content type from the
+extension, answers `Range`, and is always `Cache-Control: private` so a
+shared cache never keeps a gated file. A missing file or folder is a `404`,
+never a crash. The listing, when on, names files and folders (never hidden
+ones, never a link that leaves the folder or points at a hidden entry; at most
+1000, then `truncated`) with the size of each file.
+
+```pycon
+>>> AppDataConfig(root="myapp", serve=["spaces"]).serve
+['spaces']
+```
+
+### Module Attributes
+
+| [`MAX_LISTING`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.MAX_LISTING)           | The most entries one listing names; more are cut and flagged `truncated`.   |
+|------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`LISTING_CACHE_CONTROL`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.LISTING_CACHE_CONTROL) | always revalidated, so a revoked grant shows at once.                       |
+
+### Functions
+
+| [`data_root`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.data_root)(app, \*[, environ])      | The directory of *app*'s data root (`[data] root`, else the app's name).   |
+|-------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`serve_prefix`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.serve_prefix)(app)                  | Where the served folders hang: the app's API route.                        |
+| [`served_folders`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.served_folders)(app, \*[, environ]) | `{sub-path: directory}` of what *app* serves from its data root.           |
+
+### Classes
+
+| [`AppDataConfig`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.AppDataConfig)(\*[, root, serve, listing])   | An app's `[data]` table in `app.toml`.                                                                                 |
+|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`ServedFiles`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.ServedFiles)(directory, \*[, listing, ...])  | [`DataFiles`](_autosummary/enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list. |
+
+### *class* enlace.data_serve.AppDataConfig(\*, root='', serve=<factory>, listing=False)
+
+Bases: `BaseModel`
+
+An app’s `[data]` table in `app.toml`. Strict: a typo fails discovery.
+
+#### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'forbid'}*
+
+Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+### enlace.data_serve.LISTING_CACHE_CONTROL *= 'private, no-cache'*
+
+always revalidated, so a revoked grant shows at once.
+
+* **Type:**
+  Header of a listing
+
+### enlace.data_serve.MAX_LISTING *= 1000*
+
+The most entries one listing names; more are cut and flagged `truncated`.
+
+### *class* enlace.data_serve.ServedFiles(directory, , listing=False, cache_control='private, max-age=86400')
+
+Bases: [`DataFiles`](_autosummary/enlace.data_mounts.html.md#enlace.data_mounts.DataFiles)
+
+[`DataFiles`](_autosummary/enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list.
+
+#### *async* get_response(path, scope)
+
+Returns an HTTP response, given the incoming path, method and request headers.
+
+* **Return type:**
+  `Response`
+
+### enlace.data_serve.data_root(app, , environ=None)
+
+The directory of *app*’s data root (`[data] root`, else the app’s name).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### enlace.data_serve.serve_prefix(app)
+
+Where the served folders hang: the app’s API route.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.data_serve.served_folders(app, , environ=None)
+
+`{sub-path: directory}` of what *app* serves from its data root.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
 
 # _autosummary/enlace.degraded.html.md
@@ -3074,7 +3199,7 @@ Whether this app’s page views are counted.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -3735,6 +3860,7 @@ present, has a `build` command and that its working directory exists.
 | [`build`](_autosummary/enlace.build.html.md#module-enlace.build)                       | Run and validate declarative app builds from `app.toml` `[build]`.                   |
 | [`compose`](_autosummary/enlace.compose.html.md#module-enlace.compose)                   | ASGI app composition for enlace.                                                     |
 | [`data_mounts`](_autosummary/enlace.data_mounts.html.md#module-enlace.data_mounts)           | Read-only data directories served under an app's route (app.toml `[data_mounts]`).   |
+| [`data_serve`](_autosummary/enlace.data_serve.html.md#module-enlace.data_serve)             | Serve a subfolder of an app's data root read-only (app.toml `[data]`).               |
 | [`degraded`](_autosummary/enlace.degraded.html.md#module-enlace.degraded)                 | Loud-and-local app-load failures: a 500 stub for the one app that broke.             |
 | [`diagnose`](_autosummary/enlace.diagnose.html.md#module-enlace.diagnose)                 | Diagnose app compatibility with enlace.                                              |
 | [`discover`](_autosummary/enlace.discover.html.md#module-enlace.discover)                 | Convention-based app discovery for enlace.                                           |
@@ -5738,18 +5864,16 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-05 23:25 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/938d4567a154a3d0f0001d6566919dd6c433a69c"><code>938d456</code></a> on branch <code>main</code>, for **enlace 0.1.87** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 18:44 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/3011b5e1d57e678a1711d56ff061d54a7c15400e"><code>3011b5e</code></a> on branch <code>main</code>, for **enlace 0.1.88** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.1.87) is behind the latest release on PyPI (0.1.88): `pip install enlace` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/938d4567a154a3d0f0001d6566919dd6c433a69c"><code>938d4567a154a3d0f0001d6566919dd6c433a69c</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/3011b5e1d57e678a1711d56ff061d54a7c15400e"><code>3011b5e1d57e678a1711d56ff061d54a7c15400e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5760,9 +5884,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47582203298">47582203298</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47686911897">47686911897</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>938d4567a154a3d0f0001d6566919dd6c433a69c</code> (in the history of the built commit) |
+| Event commit | <code>3011b5e1d57e678a1711d56ff061d54a7c15400e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5787,13 +5911,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.88/">0.1.88</a>, newer than the documented version (0.1.87).
+Latest release: <a href="https://pypi.org/project/enlace/0.1.88/">0.1.88</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 938d4567a154a3d0f0001d6566919dd6c433a69c
+git checkout 3011b5e1d57e678a1711d56ff061d54a7c15400e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
