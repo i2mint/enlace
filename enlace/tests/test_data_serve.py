@@ -1,4 +1,4 @@
-"""app.toml [data]: serve a subfolder of the app's data root read-only at /api/<app>/<subfolder>/ (#148)."""
+"""app.toml [data]: a data-root subfolder served read-only (#148)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from enlace.discover import discover_apps
 
 
 def _gate_on(prefix):
-    """A plugin whose gate refuses (401) every request under *prefix*, as an auth plugin's gate does."""
+    """A plugin whose gate refuses (401) every request under *prefix*."""
 
     def plugin(parent: FastAPI, config) -> None:
         class Gate:
@@ -25,7 +25,9 @@ def _gate_on(prefix):
 
             async def __call__(self, scope, receive, send):
                 if scope["type"] == "http" and scope["path"].startswith(prefix):
-                    await send({"type": "http.response.start", "status": 401, "headers": []})
+                    await send(
+                        {"type": "http.response.start", "status": 401, "headers": []}
+                    )
                     await send({"type": "http.response.body", "body": b"no"})
                     return
                 await self.app(scope, receive, send)
@@ -37,7 +39,7 @@ def _gate_on(prefix):
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """An app 'demo' whose data root is $XDG_DATA_HOME/demo, with spaces/ and private/ folders."""
+    """App 'demo', data root $XDG_DATA_HOME/demo, folders spaces/ and private/."""
     share = tmp_path / "share"
     root = share / "demo"
     (root / "spaces" / "sub").mkdir(parents=True)
@@ -98,7 +100,14 @@ def test_traversal_is_refused(world, path):
     assert r.status_code in (301, 307, 400, 404)
 
 
-@pytest.mark.parametrize("path", ["/api/demo/spaces/.hidden", "/api/demo/spaces/.git/config", "/api/demo/spaces/%2ehidden"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/demo/spaces/.hidden",
+        "/api/demo/spaces/.git/config",
+        "/api/demo/spaces/%2ehidden",
+    ],
+)
 def test_hidden_files_and_folders_are_refused(world, path):
     _, apps = world
     c, _ = _client(apps, '[data]\nserve = ["spaces"]\n')
@@ -128,7 +137,9 @@ def test_it_is_read_only(world):
 
 def test_a_gated_app_answers_401_without_a_session(world):
     _, apps = world
-    c, _ = _client(apps, '[data]\nserve = ["spaces"]\n', plugins=[_gate_on("/api/demo")])
+    c, _ = _client(
+        apps, '[data]\nserve = ["spaces"]\n', plugins=[_gate_on("/api/demo")]
+    )
     assert c.get("/api/demo/spaces/index.json").status_code == 401
     assert c.get("/api/demo/spaces/").status_code == 401
 
@@ -149,7 +160,9 @@ def test_the_listing_names_files_and_folders_but_never_hidden_or_escaping_ones(w
     assert set(names) == {"index.json", "inside", "pic.png", "sub"}
     assert names["sub"] == {"name": "sub", "type": "dir"}
     assert names["index.json"]["type"] == "file" and names["index.json"]["size"] == 8
-    assert [e["name"] for e in c.get("/api/demo/spaces/sub/").json()["entries"]] == ["deep.txt"]
+    assert [e["name"] for e in c.get("/api/demo/spaces/sub/").json()["entries"]] == [
+        "deep.txt"
+    ]
     assert c.get("/api/demo/spaces/index.json").json() == {"a": 1}  # files still served
 
 
@@ -171,7 +184,13 @@ def test_the_root_can_be_a_name_or_an_expanded_path(world, tmp_path, monkeypatch
     app = config.apps[0]
     assert data_root(app) == other
     assert served_folders(app) == {"spaces": other / "spaces"}
-    assert data_root(app.model_copy(update={"data": AppDataConfig()}), environ={"XDG_DATA_HOME": "/xdg"}).as_posix() == "/xdg/demo"
+    assert (
+        data_root(
+            app.model_copy(update={"data": AppDataConfig()}),
+            environ={"XDG_DATA_HOME": "/xdg"},
+        ).as_posix()
+        == "/xdg/demo"
+    )
 
 
 @pytest.mark.parametrize(
@@ -197,7 +216,9 @@ def test_a_bad_data_table_fails_discovery(world, table):
 def test_an_app_without_a_data_table_serves_nothing(world):
     _, apps = world
     c, config = _client(apps, 'display_name = "Demo"\n')
-    assert config.apps[0].data == AppDataConfig() and served_folders(config.apps[0]) == {}
+    assert (
+        config.apps[0].data == AppDataConfig() and served_folders(config.apps[0]) == {}
+    )
     assert c.get("/api/demo/spaces/index.json").status_code != 200
 
 
@@ -228,7 +249,9 @@ def test_the_listing_is_capped_and_always_revalidated(world, monkeypatch):
 
 
 @pytest.mark.parametrize("root", ["/", "/etc", "${DEMO_UNSET_VAR}/x"])
-def test_an_unsafe_root_serves_nothing_and_does_not_stop_the_platform(world, root, caplog):
+def test_an_unsafe_root_serves_nothing_and_does_not_stop_the_platform(
+    world, root, caplog
+):
     _, apps = world
     c, config = _client(apps, f'[data]\nroot = "{root}"\nserve = ["spaces"]\n')
     assert c.get("/api/demo/spaces/index.json").status_code == 404

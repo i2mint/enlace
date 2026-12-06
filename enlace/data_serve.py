@@ -1,25 +1,28 @@
-"""Serve a subfolder of an app's data root read-only, with no ``server.py`` (app.toml ``[data]``).
+"""Serve a subfolder of an app's data root read-only (app.toml ``[data]``).
 
-An app whose server side only hands out files from its data folder (an index and the images
-it points at, a routine's folder of media) declares it instead of carrying a FastAPI route::
+An app whose server side only hands out files from its data folder (an index
+and the images it points at, a routine's folder of media) declares it instead
+of carrying a FastAPI route::
 
     [data]
     root = "myapp"            # ~/.local/share/myapp (default: the app's name)
     serve = ["spaces"]        # GET /api/myapp/spaces/<path> -> <root>/spaces/<path>
     listing = false           # true: GET /api/myapp/spaces/ answers a JSON listing
 
-``root`` is a plain name (under ``$XDG_DATA_HOME``, else ``~/.local/share``) or a path
-(``~``, ``${VAR}`` and ``${VAR:-default}`` expand; it must end up absolute). Each ``serve``
-entry is a plain sub-path of it.
+``root`` is a plain name (under ``$XDG_DATA_HOME``, else ``~/.local/share``) or
+a path (``~``, ``${VAR}`` and ``${VAR:-default}`` expand; it must end up
+absolute). Each ``serve`` entry is a plain sub-path of it.
 
-The route sits under the app's ``route_prefix``, so whatever gate guards the app guards its
-files (enlace core enforces nothing: the auth plugin's gate matches the prefix). It is
-read-only (``GET``/``HEAD``), follows no symlink out of its folder, refuses ``..`` and any
-hidden file or folder (a segment starting with ``.``), takes the content type from the
-extension, answers ``Range``, and is always ``Cache-Control: private`` so a shared cache
-never keeps a gated file. A missing file or folder is a ``404``, never a crash. The listing,
-when on, names files and folders (never hidden ones, never a link that leaves the folder or points at a hidden entry; at most 1000, then ``truncated``)
-with the size of each file.
+The route sits under the app's ``route_prefix``, so whatever gate guards the
+app guards its files (enlace core enforces nothing: the auth plugin's gate
+matches the prefix). It is read-only (``GET``/``HEAD``), follows no symlink
+out of its folder, refuses ``..`` and any hidden file or folder (a segment
+starting with ``.``, also through a link), takes the content type from the
+extension, answers ``Range``, and is always ``Cache-Control: private`` so a
+shared cache never keeps a gated file. A missing file or folder is a ``404``,
+never a crash. The listing, when on, names files and folders (never hidden
+ones, never a link that leaves the folder or points at a hidden entry; at most
+1000, then ``truncated``) with the size of each file.
 
 >>> AppDataConfig(root="myapp", serve=["spaces"]).serve
 ['spaces']
@@ -53,7 +56,7 @@ _SUBPATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*
 
 
 class AppDataConfig(BaseModel):
-    """An app's ``[data]`` table in ``app.toml``. Strict: a misspelt key fails discovery."""
+    """An app's ``[data]`` table in ``app.toml``. Strict: a typo fails discovery."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -66,7 +69,7 @@ class AppDataConfig(BaseModel):
     )
     serve: list[str] = Field(
         default_factory=list,
-        description="Sub-paths of the root served read-only at {route_prefix}/{sub-path}/.",
+        description="Sub-paths of the root served read-only under the route prefix.",
     )
     listing: bool = Field(
         default=False, description="Answer a JSON listing for a served folder's URL."
@@ -76,7 +79,9 @@ class AppDataConfig(BaseModel):
     @classmethod
     def _plain_subpaths(cls, v: list[str]) -> list[str]:
         for sub in v:
-            if not _SUBPATH.fullmatch(sub) or any(s in (".", "..") for s in sub.split("/")):
+            if not _SUBPATH.fullmatch(sub) or any(
+                s in (".", "..") for s in sub.split("/")
+            ):
                 raise ValueError(
                     f"data.serve entry {sub!r} must be a plain sub-path like 'spaces' "
                     "or 'a/b' (no '..', no hidden segment)"
@@ -90,7 +95,8 @@ class AppDataConfig(BaseModel):
     def _root_is_a_name_or_an_absolute_path(cls, v: str) -> str:
         if v and not _NAME.fullmatch(v) and not v.startswith(("/", "~", "$")):
             raise ValueError(
-                f"data.root {v!r} must be a plain name (like 'myapp') or an absolute path"
+                f"data.root {v!r} must be a plain name (like 'myapp') "
+                "or an absolute path"
             )
         return v
 
@@ -104,10 +110,14 @@ def data_root(app, *, environ=None) -> Path:
         return Path(base) / root
     for var in re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", root):
         if var not in environ:
-            raise ValueError(f"data.root of app {app.name!r} uses ${{{var}}}, which is unset")
+            raise ValueError(
+                f"data.root of app {app.name!r} uses ${{{var}}}, which is unset"
+            )
     path = expand_directory(root, environ=environ)
     if not path.is_absolute():
-        raise ValueError(f"data.root {root!r} of app {app.name!r} is not absolute once expanded")
+        raise ValueError(
+            f"data.root {root!r} of app {app.name!r} is not absolute once expanded"
+        )
     if len(path.parts) < 3:
         raise ValueError(
             f"data.root of app {app.name!r} is {path}: too close to the filesystem root"
@@ -129,7 +139,7 @@ def serve_prefix(app) -> str:
 
 
 class ServedFiles(DataFiles):
-    """:class:`~enlace.data_mounts.DataFiles` that refuses hidden paths and can list a folder."""
+    """:class:`~enlace.data_mounts.DataFiles` that hides dotfiles, can list."""
 
     def __init__(
         self,
@@ -153,7 +163,11 @@ class ServedFiles(DataFiles):
         # A visible link to a hidden entry of the same folder is still hidden.
         if _is_hidden(os.path.relpath(full, os.path.realpath(self.directory))):
             raise HTTPException(status_code=404)
-        if self.listing and stat.S_ISDIR(info.st_mode) and scope["method"] in ("GET", "HEAD"):
+        if (
+            self.listing
+            and stat.S_ISDIR(info.st_mode)
+            and scope["method"] in ("GET", "HEAD")
+        ):
             try:
                 body = await anyio.to_thread.run_sync(self._listing, full)
             except OSError:
@@ -184,10 +198,14 @@ class ServedFiles(DataFiles):
                 if stat.S_ISDIR(info.st_mode):
                     entries.append({"name": entry.name, "type": "dir"})
                 elif stat.S_ISREG(info.st_mode):
-                    entries.append({"name": entry.name, "type": "file", "size": info.st_size})
+                    entries.append(
+                        {"name": entry.name, "type": "file", "size": info.st_size}
+                    )
         return {"entries": entries, **({"truncated": True} if truncated else {})}
 
 
 def _is_hidden(path: str) -> bool:
     """True when any segment of *path* starts with a dot (``.`` and ``..`` aside)."""
-    return any(seg.startswith(".") and seg not in (".", "..") for seg in path.split(os.sep))
+    return any(
+        seg.startswith(".") and seg not in (".", "..") for seg in path.split(os.sep)
+    )

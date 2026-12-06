@@ -249,7 +249,9 @@ def _check_data_serve(config: PlatformConfig) -> list[Check]:
         try:
             folders = served_folders(app)
         except ValueError as e:
-            out.append(Check(f"data_serve:{app.name}", WARN, f"[data] is not served: {e}"))
+            out.append(
+                Check(f"data_serve:{app.name}", WARN, f"[data] is not served: {e}")
+            )
             continue
         for sub, directory in folders.items():
             if not directory.is_dir():
@@ -257,7 +259,8 @@ def _check_data_serve(config: PlatformConfig) -> list[Check]:
                     Check(
                         f"data_serve:{app.name}/{sub}",
                         WARN,
-                        f"{directory} is not a directory; {app.route_prefix}/{sub}/ will answer 404",
+                        f"{directory} is not a directory; "
+                        f"{app.route_prefix}/{sub}/ will answer 404",
                     )
                 )
     return out
