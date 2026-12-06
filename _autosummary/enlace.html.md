@@ -68,7 +68,7 @@ Whether this app’s page views are counted.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -99,6 +99,17 @@ A frontend directory on disk, or a page shipped by a package
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'allow'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+#### sandbox_html *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Serve the app’s page-like responses (everything but known non-document types such
+as json, css, scripts, images) under `Content-Security-Policy: sandbox
+allow-scripts allow-forms allow-popups` (process and external apps).
+The page then has an opaque origin: it cannot read `enlace_csrf` or make a
+credentialed same-origin request to `/auth/*` or another app (enlace#61
+item 2). Off by default because a page that relies on same-origin cookies or
+`localStorage` stops working under it; turn it on for an app whose pages
+are not trusted with the visitor’s session.
 
 ### *class* enlace.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
 

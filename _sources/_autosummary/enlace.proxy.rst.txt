@@ -13,6 +13,7 @@ enlace.proxy
       PLATFORM_UNSAFE_RESPONSE_HEADERS
       HeaderValue
       PLATFORM_DEFAULT
+      SANDBOX_CSP
    
    .. rubric:: Functions
 

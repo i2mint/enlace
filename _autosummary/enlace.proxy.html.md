@@ -30,6 +30,7 @@ boundary.
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
 | [`HeaderValue`](#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
 | [`PLATFORM_DEFAULT`](#enlace.proxy.PLATFORM_DEFAULT)                    | the platform's policy ([`platform_proxy_filters()`](#enlace.proxy.platform_proxy_filters)).                                                                                                                                                                                            |
+| [`SANDBOX_CSP`](#enlace.proxy.SANDBOX_CSP)                         | The `Content-Security-Policy` the proxy adds to a document it serves for an app with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or make a credentialed same-origin request to `/auth/*` or another app), but scripts, forms and pop-ups still work.                 |
 
 ### Functions
 
@@ -89,7 +90,16 @@ Response headers a proxied upstream may not send on the platform origin:
 `Service-Worker-Allowed` could let a script under the app’s prefix
 register a service worker controlling the whole origin.
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, platform=None)
+### enlace.proxy.SANDBOX_CSP *= 'sandbox allow-scripts allow-forms allow-popups'*
+
+The `Content-Security-Policy` the proxy adds to a document it serves for an app
+with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or
+make a credentialed same-origin request to `/auth/*` or another app), but
+scripts, forms and pop-ups still work. An app whose pages need same-origin
+cookies or `localStorage` stops working under it, which is why it is opt-in
+(`app.toml`: `sandbox_html = true`).
+
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -130,6 +140,15 @@ Create an ASGI app that proxies requests to *upstream*.
     relative to *strip_prefix*) that are forwarded; any other path
     gets `404` at the proxy. `None` (default) forwards all. Dot
     segments and encoded slashes are refused, not normalised.
+  * **sandbox_html** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – add `Content-Security-Policy: sandbox` ([`SANDBOX_CSP`](#enlace.proxy.SANDBOX_CSP)) and
+    `X-Content-Type-Options: nosniff` to every response that may render as a
+    page (all but a list of known non-document types, judged on every
+    `Content-Type` it carries), so a page the upstream serves runs in an
+    opaque origin: it cannot read the platform’s `enlace_csrf` cookie or call
+    `/auth/*` and other apps with the visitor’s credentials. Off by default
+    (it breaks pages that rely on same-origin cookies or `localStorage`); an
+    upstream’s own CSP still applies as well, and a page a browser cached
+    before the switch stays unsandboxed until it expires.
   * **platform** – the [`PlatformConfig`](enlace.base.html.md#enlace.base.PlatformConfig), so that a renamed
     session cookie (`[auth] session_cookie_name`) is a platform cookie
     to the default filters too. Pass it when the platform has one.

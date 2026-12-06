@@ -674,6 +674,15 @@
     <span class="c1">#: ``Set-Cookie``, ``Clear-Site-Data`` or ``Service-Worker-Allowed``) applies</span>
     <span class="c1">#: either way.</span>
     <span class="n">forward_platform_credentials</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: Serve the app's page-like responses (everything but known non-document types such</span>
+    <span class="c1">#: as json, css, scripts, images) under ``Content-Security-Policy: sandbox</span>
+    <span class="c1">#: allow-scripts allow-forms allow-popups`` (process and external apps).</span>
+    <span class="c1">#: The page then has an opaque origin: it cannot read ``enlace_csrf`` or make a</span>
+    <span class="c1">#: credentialed same-origin request to ``/auth/*`` or another app (enlace#61</span>
+    <span class="c1">#: item 2). Off by default because a page that relies on same-origin cookies or</span>
+    <span class="c1">#: ``localStorage`` stops working under it; turn it on for an app whose pages</span>
+    <span class="c1">#: are not trusted with the visitor's session.</span>
+    <span class="n">sandbox_html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="c1"># External-mode fields</span>
     <span class="n">upstream_url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -739,6 +748,16 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"app </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: page_from_package needs an API route to serve "</span>
                 <span class="s2">"the page's files under; a mode='static' app has none"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sandbox_needs_a_proxy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sandbox_html</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">mode</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"asgi"</span><span class="p">,</span> <span class="s2">"static"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"app </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: sandbox_html applies to a proxied app "</span>
+                <span class="sa">f</span><span class="s2">"(mode='process' or 'external'), and a mode=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">mode</span><span class="si">!r}</span><span class="s2"> app is not "</span>
+                <span class="s2">"proxied: the setting would silently do nothing"</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span>
 
@@ -1138,7 +1157,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=5e920a4a"></script>
+</div><script src="../../_static/documentation_options.js?v=19fe4ac2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

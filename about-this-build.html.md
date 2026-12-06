@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-06 18:55 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c80</code></a> on branch <code>main</code>, for **enlace 0.1.89** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 21:38 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f93</code></a> on branch <code>main</code>, for **enlace 0.1.90** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47688004873">47688004873</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47704898314">47704898314</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code> (in the history of the built commit) |
+| Event commit | <code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.89/">0.1.89</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.90/">0.1.90</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout e0a7c809d4d59e1b331a4261651a92c069d7b548
+git checkout c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

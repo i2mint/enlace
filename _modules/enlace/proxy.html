@@ -630,6 +630,70 @@
 <span class="n">PLATFORM_DEFAULT</span> <span class="o">=</span> <span class="n">_PlatformDefault</span><span class="p">()</span>
 
 
+<span class="c1">#: The ``Content-Security-Policy`` the proxy adds to a document it serves for an app</span>
+<span class="c1">#: with ``sandbox_html``: an opaque origin (the page cannot read ``enlace_csrf`` or</span>
+<span class="c1">#: make a credentialed same-origin request to ``/auth/*`` or another app), but</span>
+<span class="c1">#: scripts, forms and pop-ups still work. An app whose pages need same-origin</span>
+<span class="c1">#: cookies or ``localStorage`` stops working under it, which is why it is opt-in</span>
+<span class="c1">#: (``app.toml``: ``sandbox_html = true``).</span>
+<span class="n">SANDBOX_CSP</span> <span class="o">=</span> <span class="s2">"sandbox allow-scripts allow-forms allow-popups"</span>
+
+<span class="c1">#: Content types a browser never renders as a script-capable document, and so need no</span>
+<span class="c1">#: sandbox. Everything else is sandboxed: a type this list does not know (``text/xml``,</span>
+<span class="c1">#: any ``+xml``, an invalid or missing one a browser may sniff as html, ``multipart/</span>
+<span class="c1">#: x-mixed-replace``) is treated as a document, so a new document type fails safe.</span>
+<span class="n">_NON_DOCUMENT_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"audio/"</span><span class="p">,</span> <span class="s2">"video/"</span><span class="p">,</span> <span class="s2">"font/"</span><span class="p">)</span>
+<span class="n">_NON_DOCUMENT_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"application/json"</span><span class="p">,</span>
+        <span class="s2">"application/javascript"</span><span class="p">,</span>
+        <span class="s2">"text/javascript"</span><span class="p">,</span>
+        <span class="s2">"text/css"</span><span class="p">,</span>
+        <span class="s2">"text/csv"</span><span class="p">,</span>
+        <span class="s2">"application/octet-stream"</span><span class="p">,</span>
+        <span class="s2">"application/pdf"</span><span class="p">,</span>
+        <span class="s2">"application/wasm"</span><span class="p">,</span>
+        <span class="s2">"application/zip"</span><span class="p">,</span>
+        <span class="s2">"application/x-ndjson"</span><span class="p">,</span>
+        <span class="s2">"text/event-stream"</span><span class="p">,</span>
+        <span class="s2">"image/png"</span><span class="p">,</span>
+        <span class="s2">"image/jpeg"</span><span class="p">,</span>
+        <span class="s2">"image/gif"</span><span class="p">,</span>
+        <span class="s2">"image/webp"</span><span class="p">,</span>
+        <span class="s2">"image/avif"</span><span class="p">,</span>
+        <span class="s2">"image/x-icon"</span><span class="p">,</span>
+        <span class="s2">"image/vnd.microsoft.icon"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_document</span><span class="p">(</span><span class="n">content_types</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a response may render as a script-capable page (so it is sandboxed).</span>
+
+<span class="sd">    *content_types* is every ``Content-Type`` header value of the response (a browser</span>
+<span class="sd">    may use any of several), and the answer is ``True`` unless each one is a type</span>
+<span class="sd">    that cannot be a document. None at all, or a malformed one, is a document.</span>
+
+<span class="sd">    &gt;&gt;&gt; _is_document(["text/HTML; charset=utf-8"]), _is_document([])</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; _is_document(["text/xml"])</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _is_document(["application/json"]), _is_document(["image/PNG", "text/css"])</span>
+<span class="sd">    (False, False)</span>
+<span class="sd">    &gt;&gt;&gt; _is_document(["application/json", "text/html"]), _is_document(["image/svg+xml"])</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    """</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">[</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">content_types</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">and</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">_never_a_document</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_never_a_document</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="n">mime</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">mime</span> <span class="ow">in</span> <span class="n">_NON_DOCUMENT_TYPES</span> <span class="ow">or</span> <span class="n">mime</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_NON_DOCUMENT_PREFIXES</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_both</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="n">CookieFilter</span><span class="p">,</span> <span class="n">second</span><span class="p">:</span> <span class="n">CookieFilter</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CookieFilter</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A cookie filter passing a name only when both *first* and *second* do."""</span>
     <span class="k">return</span> <span class="k">lambda</span> <span class="n">name</span><span class="p">:</span> <span class="n">first</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="n">second</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
@@ -652,6 +716,7 @@
     <span class="n">add_request_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderValue</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">routes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">sandbox_html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">platform</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create an ASGI app that proxies requests to *upstream*.</span>
@@ -693,6 +758,15 @@
 <span class="sd">            relative to *strip_prefix*) that are forwarded; any other path</span>
 <span class="sd">            gets ``404`` at the proxy. ``None`` (default) forwards all. Dot</span>
 <span class="sd">            segments and encoded slashes are refused, not normalised.</span>
+<span class="sd">        sandbox_html: add ``Content-Security-Policy: sandbox`` (:data:`SANDBOX_CSP`) and</span>
+<span class="sd">            ``X-Content-Type-Options: nosniff`` to every response that may render as a</span>
+<span class="sd">            page (all but a list of known non-document types, judged on every</span>
+<span class="sd">            ``Content-Type`` it carries), so a page the upstream serves runs in an</span>
+<span class="sd">            opaque origin: it cannot read the platform's ``enlace_csrf`` cookie or call</span>
+<span class="sd">            ``/auth/*`` and other apps with the visitor's credentials. Off by default</span>
+<span class="sd">            (it breaks pages that rely on same-origin cookies or ``localStorage``); an</span>
+<span class="sd">            upstream's own CSP still applies as well, and a page a browser cached</span>
+<span class="sd">            before the switch stays unsandboxed until it expires.</span>
 <span class="sd">        platform: the :class:`~enlace.base.PlatformConfig`, so that a renamed</span>
 <span class="sd">            session cookie (``[auth] session_cookie_name``) is a platform cookie</span>
 <span class="sd">            to the default filters too. Pass it when the platform has one.</span>
@@ -739,6 +813,7 @@
         <span class="n">add_request_headers</span><span class="o">=</span><span class="n">add_request_headers</span><span class="p">,</span>
         <span class="n">routes</span><span class="o">=</span><span class="n">routes</span><span class="p">,</span>
         <span class="n">refuse_cross_site_writes</span><span class="o">=</span><span class="n">refuse_cross_site_writes</span><span class="p">,</span>
+        <span class="n">sandbox_html</span><span class="o">=</span><span class="n">sandbox_html</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -764,7 +839,9 @@
         <span class="n">add_request_headers</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderValue</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">routes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">sandbox_html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sandbox_html</span> <span class="o">=</span> <span class="n">sandbox_html</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">routes</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"routes must be an iterable of prefixes, not one string"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_routes</span> <span class="o">=</span> <span class="p">(</span>
@@ -925,6 +1002,19 @@
                 <span class="p">)</span>
             <span class="p">]</span>
 
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sandbox_html</span> <span class="ow">and</span> <span class="n">_is_document</span><span class="p">(</span>
+                <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get_list</span><span class="p">(</span><span class="s2">"content-type"</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">response_headers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">(</span><span class="sa">b</span><span class="s2">"content-security-policy"</span><span class="p">,</span> <span class="n">SANDBOX_CSP</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
+                    <span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="sa">b</span><span class="s2">"x-content-type-options"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">response_headers</span>
+                <span class="p">):</span>
+                    <span class="c1"># the sandbox is for what renders as a document: a browser must not</span>
+                    <span class="c1"># decide a type it was not told</span>
+                    <span class="n">response_headers</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="sa">b</span><span class="s2">"x-content-type-options"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"nosniff"</span><span class="p">))</span>
+
             <span class="k">await</span> <span class="n">send</span><span class="p">(</span>
                 <span class="p">{</span>
                     <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"http.response.start"</span><span class="p">,</span>
@@ -1062,7 +1152,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=5e920a4a"></script>
+</div><script src="../../_static/documentation_options.js?v=19fe4ac2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

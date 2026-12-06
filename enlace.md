@@ -1,4 +1,4 @@
-> built 2026-12-06 18:55 UTC from e0a7c80 (main) · enlace 0.1.89. Details: build_info.json
+> built 2026-12-06 21:38 UTC from c3d6f93 (main) · enlace 0.1.90. Details: build_info.json
 
 # index.html.md
 
@@ -1549,7 +1549,7 @@ owned by another tool, and `enlace doctor` reports the same list.
 | [`ConventionsConfig`](_autosummary/enlace.base.html.md#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
 | [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig)(\*[, apps_dir, apps_dirs, ...])     | Resolved configuration for the entire platform.                        |
 
-### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -1580,6 +1580,17 @@ A frontend directory on disk, or a page shipped by a package
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'allow'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+#### sandbox_html *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Serve the app’s page-like responses (everything but known non-document types such
+as json, css, scripts, images) under `Content-Security-Policy: sandbox
+allow-scripts allow-forms allow-popups` (process and external apps).
+The page then has an opaque origin: it cannot read `enlace_csrf` or make a
+credentialed same-origin request to `/auth/*` or another app (enlace#61
+item 2). Off by default because a page that relies on same-origin cookies or
+`localStorage` stops working under it; turn it on for an app whose pages
+are not trusted with the visitor’s session.
 
 ### *class* enlace.base.AppHttpConfig(, max_body_bytes=None)
 
@@ -3199,7 +3210,7 @@ Whether this app’s page views are counted.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -3230,6 +3241,17 @@ A frontend directory on disk, or a page shipped by a package
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'allow'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+#### sandbox_html *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Serve the app’s page-like responses (everything but known non-document types such
+as json, css, scripts, images) under `Content-Security-Policy: sandbox
+allow-scripts allow-forms allow-popups` (process and external apps).
+The page then has an opaque origin: it cannot read `enlace_csrf` or make a
+credentialed same-origin request to `/auth/*` or another app (enlace#61
+item 2). Off by default because a page that relies on same-origin cookies or
+`localStorage` stops working under it; turn it on for an app whose pages
+are not trusted with the visitor’s session.
 
 ### *class* enlace.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
 
@@ -4510,6 +4532,7 @@ boundary.
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
 | [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
 | [`PLATFORM_DEFAULT`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_DEFAULT)                    | the platform's policy ([`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)).                                                                                                                                                                                            |
+| [`SANDBOX_CSP`](_autosummary/enlace.proxy.html.md#enlace.proxy.SANDBOX_CSP)                         | The `Content-Security-Policy` the proxy adds to a document it serves for an app with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or make a credentialed same-origin request to `/auth/*` or another app), but scripts, forms and pop-ups still work.                 |
 
 ### Functions
 
@@ -4569,7 +4592,16 @@ Response headers a proxied upstream may not send on the platform origin:
 `Service-Worker-Allowed` could let a script under the app’s prefix
 register a service worker controlling the whole origin.
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, platform=None)
+### enlace.proxy.SANDBOX_CSP *= 'sandbox allow-scripts allow-forms allow-popups'*
+
+The `Content-Security-Policy` the proxy adds to a document it serves for an app
+with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or
+make a credentialed same-origin request to `/auth/*` or another app), but
+scripts, forms and pop-ups still work. An app whose pages need same-origin
+cookies or `localStorage` stops working under it, which is why it is opt-in
+(`app.toml`: `sandbox_html = true`).
+
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -4610,6 +4642,15 @@ Create an ASGI app that proxies requests to *upstream*.
     relative to *strip_prefix*) that are forwarded; any other path
     gets `404` at the proxy. `None` (default) forwards all. Dot
     segments and encoded slashes are refused, not normalised.
+  * **sandbox_html** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – add `Content-Security-Policy: sandbox` ([`SANDBOX_CSP`](_autosummary/enlace.proxy.html.md#enlace.proxy.SANDBOX_CSP)) and
+    `X-Content-Type-Options: nosniff` to every response that may render as a
+    page (all but a list of known non-document types, judged on every
+    `Content-Type` it carries), so a page the upstream serves runs in an
+    opaque origin: it cannot read the platform’s `enlace_csrf` cookie or call
+    `/auth/*` and other apps with the visitor’s credentials. Off by default
+    (it breaks pages that rely on same-origin cookies or `localStorage`); an
+    upstream’s own CSP still applies as well, and a page a browser cached
+    before the switch stays unsandboxed until it expires.
   * **platform** – the [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig), so that a renamed
     session cookie (`[auth] session_cookie_name`) is a platform cookie
     to the default filters too. Pass it when the platform has one.
@@ -5886,7 +5927,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-06 18:55 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c80</code></a> on branch <code>main</code>, for **enlace 0.1.89** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 21:38 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f93</code></a> on branch <code>main</code>, for **enlace 0.1.90** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5895,7 +5936,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5906,9 +5947,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47688004873">47688004873</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47704898314">47704898314</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code> (in the history of the built commit) |
+| Event commit | <code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5933,13 +5974,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.89/">0.1.89</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.90/">0.1.90</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout e0a7c809d4d59e1b331a4261651a92c069d7b548
+git checkout c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
