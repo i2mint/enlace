@@ -173,6 +173,12 @@ def show_config(
                 for sub, directory in resolve_data_mounts(app).items():
                     print(f"    data:     /{sub}/ -> {directory}")
 
+            if app.data.serve:
+                from enlace.data_serve import served_folders
+
+                for sub, directory in served_folders(app).items():
+                    print(f"    serves:   {app.route_prefix}/{sub}/ -> {directory}")
+
             if app.build and app.build.build:
                 print(f"    build:    {' '.join(app.build.build)}")
                 if app.build.cwd:
