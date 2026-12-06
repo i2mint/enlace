@@ -352,6 +352,70 @@ class _PlatformDefault:
 PLATFORM_DEFAULT = _PlatformDefault()
 
 
+#: The ``Content-Security-Policy`` the proxy adds to a document it serves for an app
+#: with ``sandbox_html``: an opaque origin (the page cannot read ``enlace_csrf`` or
+#: make a credentialed same-origin request to ``/auth/*`` or another app), but
+#: scripts, forms and pop-ups still work. An app whose pages need same-origin
+#: cookies or ``localStorage`` stops working under it, which is why it is opt-in
+#: (``app.toml``: ``sandbox_html = true``).
+SANDBOX_CSP = "sandbox allow-scripts allow-forms allow-popups"
+
+#: Content types a browser never renders as a script-capable document, and so need no
+#: sandbox. Everything else is sandboxed: a type this list does not know (``text/xml``,
+#: any ``+xml``, an invalid or missing one a browser may sniff as html, ``multipart/
+#: x-mixed-replace``) is treated as a document, so a new document type fails safe.
+_NON_DOCUMENT_PREFIXES = ("audio/", "video/", "font/")
+_NON_DOCUMENT_TYPES = frozenset(
+    {
+        "application/json",
+        "application/javascript",
+        "text/javascript",
+        "text/css",
+        "text/csv",
+        "application/octet-stream",
+        "application/pdf",
+        "application/wasm",
+        "application/zip",
+        "application/x-ndjson",
+        "text/event-stream",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/avif",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+    }
+)
+
+
+def _is_document(content_types) -> bool:
+    """Whether a response may render as a script-capable page (so it is sandboxed).
+
+    *content_types* is every ``Content-Type`` header value of the response (a browser
+    may use any of several), and the answer is ``True`` unless each one is a type
+    that cannot be a document. None at all, or a malformed one, is a document.
+
+    >>> _is_document(["text/HTML; charset=utf-8"]), _is_document([])
+    (True, True)
+    >>> _is_document(["text/xml"])
+    True
+    >>> _is_document(["application/json"]), _is_document(["image/PNG", "text/css"])
+    (False, False)
+    >>> _is_document(["application/json", "text/html"]), _is_document(["image/svg+xml"])
+    (True, True)
+    """
+    values = [v for v in content_types if v and v.strip()]
+    if not values:
+        return True
+    return not all(_never_a_document(v) for v in values)
+
+
+def _never_a_document(value: str) -> bool:
+    mime = value.split(";", 1)[0].strip().lower()
+    return mime in _NON_DOCUMENT_TYPES or mime.startswith(_NON_DOCUMENT_PREFIXES)
+
+
 def _both(first: CookieFilter, second: CookieFilter) -> CookieFilter:
     """A cookie filter passing a name only when both *first* and *second* do."""
     return lambda name: first(name) and second(name)
@@ -372,6 +436,7 @@ def make_proxy_app(
     add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
     routes: Optional[Iterable[str]] = None,
     refuse_cross_site_writes: bool = False,
+    sandbox_html: bool = False,
     platform=None,
 ):
     """Create an ASGI app that proxies requests to *upstream*.
@@ -413,6 +478,15 @@ def make_proxy_app(
             relative to *strip_prefix*) that are forwarded; any other path
             gets ``404`` at the proxy. ``None`` (default) forwards all. Dot
             segments and encoded slashes are refused, not normalised.
+        sandbox_html: add ``Content-Security-Policy: sandbox`` (:data:`SANDBOX_CSP`) and
+            ``X-Content-Type-Options: nosniff`` to every response that may render as a
+            page (all but a list of known non-document types, judged on every
+            ``Content-Type`` it carries), so a page the upstream serves runs in an
+            opaque origin: it cannot read the platform's ``enlace_csrf`` cookie or call
+            ``/auth/*`` and other apps with the visitor's credentials. Off by default
+            (it breaks pages that rely on same-origin cookies or ``localStorage``); an
+            upstream's own CSP still applies as well, and a page a browser cached
+            before the switch stays unsandboxed until it expires.
         platform: the :class:`~enlace.base.PlatformConfig`, so that a renamed
             session cookie (``[auth] session_cookie_name``) is a platform cookie
             to the default filters too. Pass it when the platform has one.
@@ -459,6 +533,7 @@ def make_proxy_app(
         add_request_headers=add_request_headers,
         routes=routes,
         refuse_cross_site_writes=refuse_cross_site_writes,
+        sandbox_html=sandbox_html,
     )
 
 
@@ -483,7 +558,9 @@ class _HttpxProxy:
         add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
         routes: Optional[Iterable[str]] = None,
         refuse_cross_site_writes: bool = False,
+        sandbox_html: bool = False,
     ):
+        self._sandbox_html = sandbox_html
         if isinstance(routes, str):
             raise TypeError("routes must be an iterable of prefixes, not one string")
         self._routes = (
@@ -643,6 +720,19 @@ class _HttpxProxy:
                     and not _set_cookie_allowed(v, self.set_cookie_filter)
                 )
             ]
+
+            if self._sandbox_html and _is_document(
+                response.headers.get_list("content-type")
+            ):
+                response_headers.append(
+                    (b"content-security-policy", SANDBOX_CSP.encode())
+                )
+                if not any(
+                    k.lower() == b"x-content-type-options" for k, _ in response_headers
+                ):
+                    # the sandbox is for what renders as a document: a browser must not
+                    # decide a type it was not told
+                    response_headers.append((b"x-content-type-options", b"nosniff"))
 
             await send(
                 {

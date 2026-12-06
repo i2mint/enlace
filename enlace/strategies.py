@@ -308,6 +308,7 @@ class ProcessStrategy(BackendStrategy):
         "max_retries": "max_retries",
         "restart_delay_ms": "restart_delay_ms",
         "forward_platform_credentials": "forward_platform_credentials",
+        "sandbox_html": "sandbox_html",
     }
 
     def validate(self, app):
@@ -332,6 +333,7 @@ class ProcessStrategy(BackendStrategy):
         return make_proxy_app(
             upstream=f"http://127.0.0.1:{app.port}",
             strip_prefix=app.route_prefix,
+            sandbox_html=app.sandbox_html,
             **platform_proxy_filters(
                 platform, forward_credentials=app.forward_platform_credentials
             ),
@@ -368,6 +370,7 @@ class ExternalStrategy(BackendStrategy):
     name = "external"
     toml_field_map = {
         "upstream_url": "upstream_url",
+        "sandbox_html": "sandbox_html",
     }
 
     def validate(self, app):
@@ -386,6 +389,7 @@ class ExternalStrategy(BackendStrategy):
         return make_proxy_app(
             upstream=app.upstream_url,
             strip_prefix=app.route_prefix,
+            sandbox_html=app.sandbox_html,
             **platform_proxy_filters(platform),
         )
 
