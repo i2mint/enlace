@@ -1,4 +1,4 @@
-> built 2026-12-06 18:44 UTC from 3011b5e (main) · enlace 0.1.88. Details: build_info.json
+> built 2026-12-06 18:55 UTC from e0a7c80 (main) · enlace 0.1.89. Details: build_info.json
 
 # index.html.md
 
@@ -4509,6 +4509,7 @@ boundary.
 | [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                                                       |
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
 | [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
+| [`PLATFORM_DEFAULT`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_DEFAULT)                    | the platform's policy ([`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)).                                                                                                                                                                                            |
 
 ### Functions
 
@@ -4553,6 +4554,14 @@ must never reach an upstream that is not part of it, nor be set by one.
 Request headers carrying platform credentials, withheld from proxied
 upstreams (the CSRF double-submit token pairs with `enlace_csrf`).
 
+### enlace.proxy.PLATFORM_DEFAULT *= PLATFORM_DEFAULT*
+
+the platform’s policy
+([`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)). Pass `None` to opt out explicitly.
+
+* **Type:**
+  Default of [`make_proxy_app()`](_autosummary/enlace.proxy.html.md#enlace.proxy.make_proxy_app)’s four filters
+
 ### enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS *= ('clear-site-data', 'service-worker-allowed')*
 
 Response headers a proxied upstream may not send on the platform origin:
@@ -4560,7 +4569,7 @@ Response headers a proxied upstream may not send on the platform origin:
 `Service-Worker-Allowed` could let a script under the app’s prefix
 register a service worker controlling the whole origin.
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=None, set_cookie_filter=None, drop_request_headers=(), drop_response_headers=(), add_request_headers=None, routes=None, refuse_cross_site_writes=False)
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, platform=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -4568,18 +4577,28 @@ Create an ASGI app that proxies requests to *upstream*.
   * **upstream** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Base URL of the upstream server (e.g. `http://127.0.0.1:9100`).
   * **strip_prefix** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Route prefix to strip before forwarding
     (e.g. `/api/blog` → upstream receives `/`).
-  * **cookie_filter** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – `name -> bool`; when given, request cookies it
-    rejects are not forwarded and upstream `Set-Cookie` headers
-    naming them are dropped. `None` (the default) forwards all
-    cookies. See [`platform_cookie_filter()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_cookie_filter).
-  * **set_cookie_filter** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – the filter for upstream `Set-Cookie` alone, when
+  * **cookie_filter** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)], [`None`](https://docs.python.org/3/builtins/constants.html#None), `_PlatformDefault`]) – `name -> bool`; request cookies it rejects are not
+    forwarded and upstream `Set-Cookie` headers naming them are
+    dropped. Unset ([`PLATFORM_DEFAULT`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_DEFAULT)): the platform’s cookies
+    stay home ([`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)). `None`: forward all
+    cookies, an explicit opt-out. See [`platform_cookie_filter()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_cookie_filter).
+  * **set_cookie_filter** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)], [`None`](https://docs.python.org/3/builtins/constants.html#None), `_PlatformDefault`]) – the filter for upstream `Set-Cookie` alone, when
     it must differ from *cookie_filter* (an app trusted to read the
-    platform session is still not allowed to set it). Defaults to
-    *cookie_filter*.
-  * **drop_response_headers** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – header names
+    platform session is still not allowed to set it). Unset: the
+    platform’s rule, and a given *cookie_filter* as well, so upstream
+    never sets a platform cookie. `None`: use *cookie_filter*
+    alone (unfiltered when that is `None` too).
+  * **drop_response_headers** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`None`](https://docs.python.org/3/builtins/constants.html#None), `_PlatformDefault`]) – header names
     (case-insensitive) never forwarded upstream / never passed back
-    to the client. [`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters) gives all four
-    filters as every enlace strategy applies them.
+    to the client. Unset: the platform’s lists
+    ([`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS),
+    [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)); `None`: none. A list
+    you give *replaces* the request list (so `()` forwards the
+    credential headers) and *adds to* the response list (the
+    origin-wide headers are never let through by a custom list).
+    [`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters) gives all four filters as every
+    enlace strategy applies them, with its *forward_credentials*
+    switch and the platform’s renamed session cookie.
   * **add_request_headers** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]]]) – `{name: value}` headers the proxy adds, for an
     upstream that wants a token the browser must never hold. A `str`
     is sent as is; a `Path` is read on every request (so a rotated
@@ -4591,6 +4610,9 @@ Create an ASGI app that proxies requests to *upstream*.
     relative to *strip_prefix*) that are forwarded; any other path
     gets `404` at the proxy. `None` (default) forwards all. Dot
     segments and encoded slashes are refused, not normalised.
+  * **platform** – the [`PlatformConfig`](_autosummary/enlace.base.html.md#enlace.base.PlatformConfig), so that a renamed
+    session cookie (`[auth] session_cookie_name`) is a platform cookie
+    to the default filters too. Pass it when the platform has one.
   * **refuse_cross_site_writes** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – answer `403` to a `POST`/`PUT`/`PATCH`
     /`DELETE` that the browser marks as coming from another site
     (`Sec-Fetch-Site`, else `Origin` against `Host`).
@@ -5864,7 +5886,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-06 18:44 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/3011b5e1d57e678a1711d56ff061d54a7c15400e"><code>3011b5e</code></a> on branch <code>main</code>, for **enlace 0.1.88** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 18:55 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c80</code></a> on branch <code>main</code>, for **enlace 0.1.89** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5873,7 +5895,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/3011b5e1d57e678a1711d56ff061d54a7c15400e"><code>3011b5e1d57e678a1711d56ff061d54a7c15400e</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/e0a7c809d4d59e1b331a4261651a92c069d7b548"><code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5884,9 +5906,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47686911897">47686911897</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47688004873">47688004873</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3011b5e1d57e678a1711d56ff061d54a7c15400e</code> (in the history of the built commit) |
+| Event commit | <code>e0a7c809d4d59e1b331a4261651a92c069d7b548</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5911,13 +5933,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.88/">0.1.88</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.89/">0.1.89</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout 3011b5e1d57e678a1711d56ff061d54a7c15400e
+git checkout e0a7c809d4d59e1b331a4261651a92c069d7b548
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

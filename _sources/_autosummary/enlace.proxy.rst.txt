@@ -12,6 +12,7 @@ enlace.proxy
       PLATFORM_CREDENTIAL_REQUEST_HEADERS
       PLATFORM_UNSAFE_RESPONSE_HEADERS
       HeaderValue
+      PLATFORM_DEFAULT
    
    .. rubric:: Functions
 
