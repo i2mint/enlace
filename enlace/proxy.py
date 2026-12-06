@@ -360,22 +360,60 @@ PLATFORM_DEFAULT = _PlatformDefault()
 #: (``app.toml``: ``sandbox_html = true``).
 SANDBOX_CSP = "sandbox allow-scripts allow-forms allow-popups"
 
-#: Content types a browser renders as a document that can run script. A response with no
-#: ``Content-Type`` is sandboxed too: the browser may sniff it as html.
-_DOCUMENT_TYPES = ("text/html", "application/xhtml+xml", "image/svg+xml")
+#: Content types a browser never renders as a script-capable document, and so need no
+#: sandbox. Everything else is sandboxed: a type this list does not know (``text/xml``,
+#: any ``+xml``, an invalid or missing one a browser may sniff as html, ``multipart/
+#: x-mixed-replace``) is treated as a document, so a new document type fails safe.
+_NON_DOCUMENT_PREFIXES = ("audio/", "video/", "font/")
+_NON_DOCUMENT_TYPES = frozenset(
+    {
+        "application/json",
+        "application/javascript",
+        "text/javascript",
+        "text/css",
+        "text/csv",
+        "application/octet-stream",
+        "application/pdf",
+        "application/wasm",
+        "application/zip",
+        "application/x-ndjson",
+        "text/event-stream",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/avif",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+    }
+)
 
 
-def _is_document(content_type: Optional[str]) -> bool:
-    """Whether a response of this ``Content-Type`` may render as a script-capable page.
+def _is_document(content_types) -> bool:
+    """Whether a response may render as a script-capable page (so it is sandboxed).
 
-    >>> _is_document("text/HTML; charset=utf-8"), _is_document(None)
+    *content_types* is every ``Content-Type`` header value of the response (a browser
+    may use any of several), and the answer is ``True`` unless each one is a type
+    that cannot be a document. None at all, or a malformed one, is a document.
+
+    >>> _is_document(["text/HTML; charset=utf-8"]), _is_document([])
     (True, True)
-    >>> _is_document("application/json")
-    False
+    >>> _is_document(["text/xml"])
+    True
+    >>> _is_document(["application/json"]), _is_document(["image/PNG", "text/css"])
+    (False, False)
+    >>> _is_document(["application/json", "text/html"]), _is_document(["image/svg+xml"])
+    (True, True)
     """
-    if not content_type or not content_type.strip():
+    values = [v for v in content_types if v and v.strip()]
+    if not values:
         return True
-    return content_type.split(";", 1)[0].strip().lower() in _DOCUMENT_TYPES
+    return not all(_never_a_document(v) for v in values)
+
+
+def _never_a_document(value: str) -> bool:
+    mime = value.split(";", 1)[0].strip().lower()
+    return mime in _NON_DOCUMENT_TYPES or mime.startswith(_NON_DOCUMENT_PREFIXES)
 
 
 def _both(first: CookieFilter, second: CookieFilter) -> CookieFilter:
@@ -440,12 +478,15 @@ def make_proxy_app(
             relative to *strip_prefix*) that are forwarded; any other path
             gets ``404`` at the proxy. ``None`` (default) forwards all. Dot
             segments and encoded slashes are refused, not normalised.
-        sandbox_html: add ``Content-Security-Policy: sandbox`` (:data:`SANDBOX_CSP`) to
-            every html, xhtml or svg response (and any with no content type), so a page
-            the upstream serves runs in an opaque origin: it cannot read the platform's
-            ``enlace_csrf`` cookie or call ``/auth/*`` and other apps with the visitor's
-            credentials. Off by default (it breaks pages that rely on same-origin
-            cookies or ``localStorage``); an upstream's own CSP still applies as well.
+        sandbox_html: add ``Content-Security-Policy: sandbox`` (:data:`SANDBOX_CSP`) and
+            ``X-Content-Type-Options: nosniff`` to every response that may render as a
+            page (all but a list of known non-document types, judged on every
+            ``Content-Type`` it carries), so a page the upstream serves runs in an
+            opaque origin: it cannot read the platform's ``enlace_csrf`` cookie or call
+            ``/auth/*`` and other apps with the visitor's credentials. Off by default
+            (it breaks pages that rely on same-origin cookies or ``localStorage``); an
+            upstream's own CSP still applies as well, and a page a browser cached
+            before the switch stays unsandboxed until it expires.
         platform: the :class:`~enlace.base.PlatformConfig`, so that a renamed
             session cookie (``[auth] session_cookie_name``) is a platform cookie
             to the default filters too. Pass it when the platform has one.
@@ -681,11 +722,17 @@ class _HttpxProxy:
             ]
 
             if self._sandbox_html and _is_document(
-                response.headers.get("content-type")
+                response.headers.get_list("content-type")
             ):
                 response_headers.append(
                     (b"content-security-policy", SANDBOX_CSP.encode())
                 )
+                if not any(
+                    k.lower() == b"x-content-type-options" for k, _ in response_headers
+                ):
+                    # the sandbox is for what renders as a document: a browser must not
+                    # decide a type it was not told
+                    response_headers.append((b"x-content-type-options", b"nosniff"))
 
             await send(
                 {

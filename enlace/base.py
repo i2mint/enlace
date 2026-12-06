@@ -382,8 +382,9 @@ class AppConfig(BaseModel):
     #: ``Set-Cookie``, ``Clear-Site-Data`` or ``Service-Worker-Allowed``) applies
     #: either way.
     forward_platform_credentials: bool = False
-    #: Serve the app's html, xhtml and svg responses under ``Content-Security-Policy:
-    #: sandbox allow-scripts allow-forms allow-popups`` (process and external apps).
+    #: Serve the app's page-like responses (everything but known non-document types such
+    #: as json, css, scripts, images) under ``Content-Security-Policy: sandbox
+    #: allow-scripts allow-forms allow-popups`` (process and external apps).
     #: The page then has an opaque origin: it cannot read ``enlace_csrf`` or make a
     #: credentialed same-origin request to ``/auth/*`` or another app (enlace#61
     #: item 2). Off by default because a page that relies on same-origin cookies or
@@ -455,6 +456,16 @@ class AppConfig(BaseModel):
             raise ValueError(
                 f"app {self.name!r}: page_from_package needs an API route to serve "
                 "the page's files under; a mode='static' app has none"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _sandbox_needs_a_proxy(self):
+        if self.sandbox_html and self.mode in ("asgi", "static"):
+            raise ValueError(
+                f"app {self.name!r}: sandbox_html applies to a proxied app "
+                f"(mode='process' or 'external'), and a mode={self.mode!r} app is not "
+                "proxied: the setting would silently do nothing"
             )
         return self
 
