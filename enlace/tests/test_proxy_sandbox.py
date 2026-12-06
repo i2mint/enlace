@@ -1,4 +1,4 @@
-"""``sandbox_html``: proxied documents get an opaque origin (enlace#61 item 2); opt-in."""
+"""``sandbox_html``: proxied documents get an opaque origin (enlace#61), opt-in."""
 
 from __future__ import annotations
 
