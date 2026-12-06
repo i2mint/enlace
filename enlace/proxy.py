@@ -352,6 +352,32 @@ class _PlatformDefault:
 PLATFORM_DEFAULT = _PlatformDefault()
 
 
+#: The ``Content-Security-Policy`` the proxy adds to a document it serves for an app
+#: with ``sandbox_html``: an opaque origin (the page cannot read ``enlace_csrf`` or
+#: make a credentialed same-origin request to ``/auth/*`` or another app), but
+#: scripts, forms and pop-ups still work. An app whose pages need same-origin
+#: cookies or ``localStorage`` stops working under it, which is why it is opt-in
+#: (``app.toml``: ``sandbox_html = true``).
+SANDBOX_CSP = "sandbox allow-scripts allow-forms allow-popups"
+
+#: Content types a browser renders as a document that can run script. A response with no
+#: ``Content-Type`` is sandboxed too: the browser may sniff it as html.
+_DOCUMENT_TYPES = ("text/html", "application/xhtml+xml", "image/svg+xml")
+
+
+def _is_document(content_type: Optional[str]) -> bool:
+    """Whether a response of this ``Content-Type`` may render as a script-capable page.
+
+    >>> _is_document("text/HTML; charset=utf-8"), _is_document(None)
+    (True, True)
+    >>> _is_document("application/json")
+    False
+    """
+    if not content_type or not content_type.strip():
+        return True
+    return content_type.split(";", 1)[0].strip().lower() in _DOCUMENT_TYPES
+
+
 def _both(first: CookieFilter, second: CookieFilter) -> CookieFilter:
     """A cookie filter passing a name only when both *first* and *second* do."""
     return lambda name: first(name) and second(name)
@@ -372,6 +398,7 @@ def make_proxy_app(
     add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
     routes: Optional[Iterable[str]] = None,
     refuse_cross_site_writes: bool = False,
+    sandbox_html: bool = False,
     platform=None,
 ):
     """Create an ASGI app that proxies requests to *upstream*.
@@ -413,6 +440,12 @@ def make_proxy_app(
             relative to *strip_prefix*) that are forwarded; any other path
             gets ``404`` at the proxy. ``None`` (default) forwards all. Dot
             segments and encoded slashes are refused, not normalised.
+        sandbox_html: add ``Content-Security-Policy: sandbox`` (:data:`SANDBOX_CSP`) to
+            every html, xhtml or svg response (and any with no content type), so a page
+            the upstream serves runs in an opaque origin: it cannot read the platform's
+            ``enlace_csrf`` cookie or call ``/auth/*`` and other apps with the visitor's
+            credentials. Off by default (it breaks pages that rely on same-origin
+            cookies or ``localStorage``); an upstream's own CSP still applies as well.
         platform: the :class:`~enlace.base.PlatformConfig`, so that a renamed
             session cookie (``[auth] session_cookie_name``) is a platform cookie
             to the default filters too. Pass it when the platform has one.
@@ -459,6 +492,7 @@ def make_proxy_app(
         add_request_headers=add_request_headers,
         routes=routes,
         refuse_cross_site_writes=refuse_cross_site_writes,
+        sandbox_html=sandbox_html,
     )
 
 
@@ -483,7 +517,9 @@ class _HttpxProxy:
         add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
         routes: Optional[Iterable[str]] = None,
         refuse_cross_site_writes: bool = False,
+        sandbox_html: bool = False,
     ):
+        self._sandbox_html = sandbox_html
         if isinstance(routes, str):
             raise TypeError("routes must be an iterable of prefixes, not one string")
         self._routes = (
@@ -643,6 +679,13 @@ class _HttpxProxy:
                     and not _set_cookie_allowed(v, self.set_cookie_filter)
                 )
             ]
+
+            if self._sandbox_html and _is_document(
+                response.headers.get("content-type")
+            ):
+                response_headers.append(
+                    (b"content-security-policy", SANDBOX_CSP.encode())
+                )
 
             await send(
                 {

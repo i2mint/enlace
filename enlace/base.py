@@ -382,6 +382,14 @@ class AppConfig(BaseModel):
     #: ``Set-Cookie``, ``Clear-Site-Data`` or ``Service-Worker-Allowed``) applies
     #: either way.
     forward_platform_credentials: bool = False
+    #: Serve the app's html, xhtml and svg responses under ``Content-Security-Policy:
+    #: sandbox allow-scripts allow-forms allow-popups`` (process and external apps).
+    #: The page then has an opaque origin: it cannot read ``enlace_csrf`` or make a
+    #: credentialed same-origin request to ``/auth/*`` or another app (enlace#61
+    #: item 2). Off by default because a page that relies on same-origin cookies or
+    #: ``localStorage`` stops working under it; turn it on for an app whose pages
+    #: are not trusted with the visitor's session.
+    sandbox_html: bool = False
 
     # External-mode fields
     upstream_url: Optional[str] = None
