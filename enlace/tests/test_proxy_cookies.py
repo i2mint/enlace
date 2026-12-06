@@ -83,14 +83,65 @@ def test_filtered_proxy_drops_cookie_header_when_nothing_is_left():
     assert seen["cookie"] is None
 
 
-def test_unfiltered_proxy_is_unchanged():
-    """``make_proxy_app`` with no filter forwards everything (strategies opt in)."""
+def test_a_proxy_with_no_filters_given_keeps_platform_credentials_home():
+    """The default is the platform's policy, so a new caller is safe (#61)."""
     seen: dict = {}
     proxy = make_proxy_app(upstream="http://127.0.0.1:9", strip_prefix="/typola")
-    r = _client(proxy, seen).get("/typola/x", headers={"Cookie": VISITOR_COOKIES})
-    assert seen["cookie"] == VISITOR_COOKIES
+    r = _client(proxy, seen).get(
+        "/typola/x",
+        headers={
+            "Cookie": VISITOR_COOKIES,
+            "X-CSRF-Token": "tok",
+            "Authorization": "Bearer keep",
+        },
+    )
+    assert seen["cookie"] == "space_pref=light"
+    assert seen["x-csrf-token"] is None
+    assert seen["authorization"] == "Bearer keep"
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark; Path=/typola"]
+    assert r.headers.get("clear-site-data") is None
+    assert r.headers.get("x-upstream") == "kept"
+
+
+def test_none_is_the_explicit_opt_out_and_forwards_everything():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        cookie_filter=None,
+        set_cookie_filter=None,
+        drop_request_headers=None,
+        drop_response_headers=None,
+    )
+    r = _client(proxy, seen).get(
+        "/typola/x", headers={"Cookie": VISITOR_COOKIES, "X-CSRF-Token": "tok"}
+    )
+    assert seen["cookie"] == VISITOR_COOKIES and seen["x-csrf-token"] == "tok"
     assert len(r.headers.get_list("set-cookie")) == 6
     assert r.headers.get("clear-site-data") == '"cookies"'
+
+
+def test_forwarding_cookies_does_not_let_upstream_set_a_platform_cookie():
+    """``cookie_filter=None`` alone is the credential-forwarding mode of #60."""
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9", strip_prefix="/typola", cookie_filter=None
+    )
+    r = _client(proxy, seen).get("/typola/x", headers={"Cookie": VISITOR_COOKIES})
+    assert seen["cookie"] == VISITOR_COOKIES
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark; Path=/typola"]
+
+
+def test_a_given_cookie_filter_is_still_inherited_by_set_cookie():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        cookie_filter=lambda name: name == "space_pref",
+    )
+    r = _client(proxy, seen).get("/typola/x", headers={"Cookie": VISITOR_COOKIES})
+    assert seen["cookie"] == "space_pref=light"
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark; Path=/typola"]
 
 
 def test_external_strategy_isolates_upstream(tmp_path):
@@ -353,3 +404,56 @@ def test_a_repeated_request_header_is_joined_not_overwritten():
         headers=[("authorization", "Bearer one"), ("authorization", "Bearer two")],
     )
     assert seen["authorization"] == "Bearer one, Bearer two"
+
+
+def test_a_permissive_cookie_filter_cannot_let_upstream_set_a_platform_cookie():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        cookie_filter=lambda name: True,
+    )
+    r = _client(proxy, seen).get("/typola/x", headers={"Cookie": VISITOR_COOKIES})
+    assert seen["cookie"] == VISITOR_COOKIES  # the caller asked to forward them
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark; Path=/typola"]
+
+
+def test_a_custom_response_header_list_adds_to_the_platform_list():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        drop_response_headers=("x-upstream",),
+    )
+    r = _client(proxy, seen).get("/typola/x")
+    assert r.headers.get("x-upstream") is None
+    assert r.headers.get("clear-site-data") is None
+    assert r.headers.get("service-worker-allowed") is None
+
+
+def test_a_custom_request_header_list_replaces_the_platform_list():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9", strip_prefix="/typola", drop_request_headers=()
+    )
+    _client(proxy, seen).get("/typola/x", headers={"X-CSRF-Token": "tok"})
+    assert seen["x-csrf-token"] == "tok"
+
+
+def test_a_string_header_list_is_refused():
+    with pytest.raises(TypeError):
+        make_proxy_app(
+            upstream="http://127.0.0.1:9", drop_request_headers="x-csrf-token"
+        )
+
+
+def test_a_renamed_session_cookie_is_a_platform_cookie_when_the_platform_is_given():
+    seen: dict = {}
+    platform = PlatformConfig(auth={"session_cookie_name": "sid"})
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9", strip_prefix="/typola", platform=platform
+    )
+    _client(proxy, seen).get(
+        "/typola/x", headers={"Cookie": "sid=SECRET; space_pref=x"}
+    )
+    assert seen["cookie"] == "space_pref=x"
