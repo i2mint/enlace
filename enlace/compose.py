@@ -316,6 +316,18 @@ def build_backend(
                 f"{data_mount_prefix(app_config)}/{sub_path}", DataFiles(directory)
             )
 
+    # Folders of an app's data root (app.toml [data] serve) under its API route,
+    # read-only and behind the same gate as the app. Before the apps, so a missing
+    # file is a 404 and a declared folder wins over a route of the app's own.
+    from enlace.data_serve import ServedFiles, serve_prefix, served_folders
+
+    for app_config in config.apps:
+        for sub_path, directory in served_folders(app_config).items():
+            parent.mount(
+                f"{serve_prefix(app_config)}/{sub_path}",
+                ServedFiles(directory, listing=app_config.data.listing),
+            )
+
     app_mounts = {
         app_id: (prefix, _AppIdInjector(sub_app, app_id))
         for prefix, app_id, sub_app in sub_apps

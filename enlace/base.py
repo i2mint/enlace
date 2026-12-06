@@ -43,6 +43,7 @@ from pydantic import (
 from enlace.analytics import AppAnalyticsConfig, PlatformAnalyticsConfig
 from enlace.appmeta import AppMetaConfig
 from enlace.body_limit import DEFAULT_MAX_BODY_BYTES
+from enlace.data_serve import AppDataConfig
 from enlace.package_page import PackagePageConfig
 
 if sys.version_info >= (3, 11):
@@ -299,6 +300,9 @@ class AppConfig(BaseModel):
     # Read-only data directories served under the app's route (app.toml's
     # [data_mounts] table, "sub-path" = "directory"). See enlace.data_mounts.
     data_mounts: dict[str, str] = Field(default_factory=dict)
+    # A subfolder of the app's data root served read-only under its API route
+    # (app.toml's [data] table: root, serve, listing). See enlace.data_serve.
+    data: AppDataConfig = Field(default_factory=AppDataConfig)
     # Serve the app (true) or some of its sub-paths (a list, e.g. ["lab"])
     # cross-origin isolated: COOP + COEP + CORP, so its pages get
     # SharedArrayBuffer. Off by default: it stops third-party embeds loading.

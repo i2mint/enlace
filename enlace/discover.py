@@ -589,6 +589,15 @@ def _overlay_toml_fields(
         fields["http"] = AppHttpConfig.model_validate(http_table)
         provenance["http"] = "override: app.toml [http]"
 
+    # [data] — a subfolder of the data root served read-only (enlace.data_serve);
+    # strict, like [http]: a typo'd key fails discovery loudly.
+    data_table = toml_data.get("data")
+    if data_table is not None:
+        from enlace.data_serve import AppDataConfig
+
+        fields["data"] = AppDataConfig.model_validate(data_table)
+        provenance["data"] = "override: app.toml [data]"
+
     # [rate_limit] — "[METHOD] /path" = "N/unit"; validated by AppConfig.
     rate_limit_table = toml_data.get("rate_limit")
     if rate_limit_table is not None:
