@@ -404,3 +404,56 @@ def test_a_repeated_request_header_is_joined_not_overwritten():
         headers=[("authorization", "Bearer one"), ("authorization", "Bearer two")],
     )
     assert seen["authorization"] == "Bearer one, Bearer two"
+
+
+def test_a_permissive_cookie_filter_cannot_let_upstream_set_a_platform_cookie():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        cookie_filter=lambda name: True,
+    )
+    r = _client(proxy, seen).get("/typola/x", headers={"Cookie": VISITOR_COOKIES})
+    assert seen["cookie"] == VISITOR_COOKIES  # the caller asked to forward them
+    assert r.headers.get_list("set-cookie") == ["space_pref=dark; Path=/typola"]
+
+
+def test_a_custom_response_header_list_adds_to_the_platform_list():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9",
+        strip_prefix="/typola",
+        drop_response_headers=("x-upstream",),
+    )
+    r = _client(proxy, seen).get("/typola/x")
+    assert r.headers.get("x-upstream") is None
+    assert r.headers.get("clear-site-data") is None
+    assert r.headers.get("service-worker-allowed") is None
+
+
+def test_a_custom_request_header_list_replaces_the_platform_list():
+    seen: dict = {}
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9", strip_prefix="/typola", drop_request_headers=()
+    )
+    _client(proxy, seen).get("/typola/x", headers={"X-CSRF-Token": "tok"})
+    assert seen["x-csrf-token"] == "tok"
+
+
+def test_a_string_header_list_is_refused():
+    with pytest.raises(TypeError):
+        make_proxy_app(
+            upstream="http://127.0.0.1:9", drop_request_headers="x-csrf-token"
+        )
+
+
+def test_a_renamed_session_cookie_is_a_platform_cookie_when_the_platform_is_given():
+    seen: dict = {}
+    platform = PlatformConfig(auth={"session_cookie_name": "sid"})
+    proxy = make_proxy_app(
+        upstream="http://127.0.0.1:9", strip_prefix="/typola", platform=platform
+    )
+    _client(proxy, seen).get(
+        "/typola/x", headers={"Cookie": "sid=SECRET; space_pref=x"}
+    )
+    assert seen["cookie"] == "space_pref=x"
