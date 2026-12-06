@@ -204,3 +204,33 @@ def test_an_app_without_a_data_table_serves_nothing(world):
 def test_the_schema_lists_the_key():
     props = json.dumps(AppDataConfig.model_json_schema())
     assert "serve" in props and "listing" in props and "root" in props
+
+
+def test_a_visible_link_to_a_hidden_entry_is_not_served_or_listed(world):
+    tmp, apps = world
+    root = tmp / "share" / "demo" / "spaces"
+    (root / "envlink").symlink_to(root / ".hidden")
+    (root / "gitdir").symlink_to(root / ".git")
+    c, _ = _client(apps, '[data]\nserve = ["spaces"]\nlisting = true\n')
+    assert c.get("/api/demo/spaces/envlink").status_code == 404
+    assert c.get("/api/demo/spaces/gitdir/config").status_code == 404
+    names = {e["name"] for e in c.get("/api/demo/spaces/").json()["entries"]}
+    assert "envlink" not in names and "gitdir" not in names
+
+
+def test_the_listing_is_capped_and_always_revalidated(world, monkeypatch):
+    tmp, apps = world
+    monkeypatch.setattr("enlace.data_serve.MAX_LISTING", 2)
+    c, _ = _client(apps, '[data]\nserve = ["spaces"]\nlisting = true\n')
+    r = c.get("/api/demo/spaces/")
+    assert len(r.json()["entries"]) == 2 and r.json()["truncated"] is True
+    assert r.headers["cache-control"] == "private, no-cache"
+
+
+@pytest.mark.parametrize("root", ["/", "/etc", "${DEMO_UNSET_VAR}/x"])
+def test_an_unsafe_root_serves_nothing_and_does_not_stop_the_platform(world, root, caplog):
+    _, apps = world
+    c, config = _client(apps, f'[data]\nroot = "{root}"\nserve = ["spaces"]\n')
+    assert c.get("/api/demo/spaces/index.json").status_code == 404
+    with pytest.raises(ValueError):
+        served_folders(config.apps[0])

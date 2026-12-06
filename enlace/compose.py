@@ -322,7 +322,12 @@ def build_backend(
     from enlace.data_serve import ServedFiles, serve_prefix, served_folders
 
     for app_config in config.apps:
-        for sub_path, directory in served_folders(app_config).items():
+        try:
+            folders = served_folders(app_config)
+        except ValueError as e:  # one app's bad root never takes the platform down
+            _logger.warning("app %s: [data] not served: %s", app_config.name, e)
+            continue
+        for sub_path, directory in folders.items():
             parent.mount(
                 f"{serve_prefix(app_config)}/{sub_path}",
                 ServedFiles(directory, listing=app_config.data.listing),

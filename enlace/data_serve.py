@@ -18,7 +18,7 @@ read-only (``GET``/``HEAD``), follows no symlink out of its folder, refuses ``..
 hidden file or folder (a segment starting with ``.``), takes the content type from the
 extension, answers ``Range``, and is always ``Cache-Control: private`` so a shared cache
 never keeps a gated file. A missing file or folder is a ``404``, never a crash. The listing,
-when on, names files and folders (never hidden ones, never a link that leaves the folder)
+when on, names files and folders (never hidden ones, never a link that leaves the folder or points at a hidden entry; at most 1000, then ``truncated``)
 with the size of each file.
 
 >>> AppDataConfig(root="myapp", serve=["spaces"]).serve
@@ -27,6 +27,7 @@ with the size of each file.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import stat
@@ -41,6 +42,12 @@ from enlace.data_mounts import DFLT_DATA_CACHE_CONTROL, DataFiles, expand_direct
 
 #: A plain data-root name (a folder under the XDG data home).
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+#: The most entries one listing names; more are cut and flagged ``truncated``.
+MAX_LISTING = 1000
+#: Header of a listing: always revalidated, so a revoked grant shows at once.
+LISTING_CACHE_CONTROL = "private, no-cache"
+_log = logging.getLogger(__name__)
+
 #: A served sub-path: plain segments, none hidden.
 _SUBPATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*")
 
@@ -95,9 +102,16 @@ def data_root(app, *, environ=None) -> Path:
     if _NAME.fullmatch(root):
         base = environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
         return Path(base) / root
+    for var in re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", root):
+        if var not in environ:
+            raise ValueError(f"data.root of app {app.name!r} uses ${{{var}}}, which is unset")
     path = expand_directory(root, environ=environ)
     if not path.is_absolute():
         raise ValueError(f"data.root {root!r} of app {app.name!r} is not absolute once expanded")
+    if len(path.parts) < 3:
+        raise ValueError(
+            f"data.root of app {app.name!r} is {path}: too close to the filesystem root"
+        )
     return path
 
 
@@ -128,23 +142,29 @@ class ServedFiles(DataFiles):
         self.listing = listing
 
     async def get_response(self, path: str, scope) -> Response:
-        if any(seg.startswith(".") and seg != "." for seg in path.split(os.sep)):
+        if _is_hidden(path):
             raise HTTPException(status_code=404)
-        if self.listing and scope["method"] in ("GET", "HEAD"):
+        try:
+            full, info = await anyio.to_thread.run_sync(self.lookup_path, path)
+        except (OSError, ValueError):
+            raise HTTPException(status_code=404) from None
+        if info is None:
+            raise HTTPException(status_code=404)
+        # A visible link to a hidden entry of the same folder is still hidden.
+        if _is_hidden(os.path.relpath(full, os.path.realpath(self.directory))):
+            raise HTTPException(status_code=404)
+        if self.listing and stat.S_ISDIR(info.st_mode) and scope["method"] in ("GET", "HEAD"):
             try:
-                full, info = await anyio.to_thread.run_sync(self.lookup_path, path)
-            except (OSError, ValueError):
-                raise HTTPException(status_code=404) from None
-            if info is not None and stat.S_ISDIR(info.st_mode):
                 body = await anyio.to_thread.run_sync(self._listing, full)
-                return JSONResponse(
-                    body, headers={"cache-control": self.cache_control}
-                )
+            except OSError:
+                raise HTTPException(status_code=404) from None
+            return JSONResponse(body, headers={"cache-control": LISTING_CACHE_CONTROL})
         return await super().get_response(path, scope)
 
     def _listing(self, directory: str) -> dict:
         root = os.path.realpath(self.directory)
-        entries = []
+        entries: list[dict] = []
+        truncated = False
         with os.scandir(directory) as it:
             for entry in sorted(it, key=lambda e: e.name):
                 if entry.name.startswith("."):
@@ -152,14 +172,22 @@ class ServedFiles(DataFiles):
                 real = os.path.realpath(entry.path)
                 if os.path.commonpath([real, root]) != root:
                     continue  # a link that leaves the folder
+                if _is_hidden(os.path.relpath(real, root)):
+                    continue  # a link to a hidden entry
                 try:
                     info = os.stat(real)
                 except OSError:
                     continue
+                if len(entries) >= MAX_LISTING:
+                    truncated = True
+                    break
                 if stat.S_ISDIR(info.st_mode):
                     entries.append({"name": entry.name, "type": "dir"})
                 elif stat.S_ISREG(info.st_mode):
-                    entries.append(
-                        {"name": entry.name, "type": "file", "size": info.st_size}
-                    )
-        return {"entries": entries}
+                    entries.append({"name": entry.name, "type": "file", "size": info.st_size})
+        return {"entries": entries, **({"truncated": True} if truncated else {})}
+
+
+def _is_hidden(path: str) -> bool:
+    """True when any segment of *path* starts with a dot (``.`` and ``..`` aside)."""
+    return any(seg.startswith(".") and seg not in (".", "..") for seg in path.split(os.sep))

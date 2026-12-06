@@ -246,7 +246,12 @@ def _check_data_serve(config: PlatformConfig) -> list[Check]:
 
     out: list[Check] = []
     for app in config.apps:
-        for sub, directory in served_folders(app).items():
+        try:
+            folders = served_folders(app)
+        except ValueError as e:
+            out.append(Check(f"data_serve:{app.name}", WARN, f"[data] is not served: {e}"))
+            continue
+        for sub, directory in folders.items():
             if not directory.is_dir():
                 out.append(
                     Check(
