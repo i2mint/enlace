@@ -340,14 +340,30 @@ def _request_timeout(accept: str, base: float) -> Optional[dict]:
     return None
 
 
+class _PlatformDefault:
+    """The type of :data:`PLATFORM_DEFAULT`: "apply the platform's policy"."""
+
+    def __repr__(self) -> str:
+        return "PLATFORM_DEFAULT"
+
+
+#: Default of :func:`make_proxy_app`'s four filters: the platform's policy
+#: (:func:`platform_proxy_filters`). Pass ``None`` to opt out explicitly.
+PLATFORM_DEFAULT = _PlatformDefault()
+
+
 def make_proxy_app(
     *,
     upstream: str,
     strip_prefix: str = "",
-    cookie_filter: Optional[CookieFilter] = None,
-    set_cookie_filter: Optional[CookieFilter] = None,
-    drop_request_headers: Iterable[str] = (),
-    drop_response_headers: Iterable[str] = (),
+    cookie_filter: Union[CookieFilter, None, _PlatformDefault] = PLATFORM_DEFAULT,
+    set_cookie_filter: Union[CookieFilter, None, _PlatformDefault] = PLATFORM_DEFAULT,
+    drop_request_headers: Union[
+        Iterable[str], None, _PlatformDefault
+    ] = PLATFORM_DEFAULT,
+    drop_response_headers: Union[
+        Iterable[str], None, _PlatformDefault
+    ] = PLATFORM_DEFAULT,
     add_request_headers: Optional[Mapping[str, HeaderValue]] = None,
     routes: Optional[Iterable[str]] = None,
     refuse_cross_site_writes: bool = False,
@@ -358,18 +374,23 @@ def make_proxy_app(
         upstream: Base URL of the upstream server (e.g. ``http://127.0.0.1:9100``).
         strip_prefix: Route prefix to strip before forwarding
             (e.g. ``/api/blog`` → upstream receives ``/``).
-        cookie_filter: ``name -> bool``; when given, request cookies it
-            rejects are not forwarded and upstream ``Set-Cookie`` headers
-            naming them are dropped. ``None`` (the default) forwards all
-            cookies. See :func:`platform_cookie_filter`.
+        cookie_filter: ``name -> bool``; request cookies it rejects are not
+            forwarded and upstream ``Set-Cookie`` headers naming them are
+            dropped. Unset (:data:`PLATFORM_DEFAULT`): the platform's cookies
+            stay home (:func:`platform_proxy_filters`). ``None``: forward all
+            cookies, an explicit opt-out. See :func:`platform_cookie_filter`.
         set_cookie_filter: the filter for upstream ``Set-Cookie`` alone, when
             it must differ from *cookie_filter* (an app trusted to read the
-            platform session is still not allowed to set it). Defaults to
-            *cookie_filter*.
+            platform session is still not allowed to set it). Unset: a given
+            *cookie_filter*, else the platform's; ``None``: unfiltered.
         drop_request_headers / drop_response_headers: header names
             (case-insensitive) never forwarded upstream / never passed back
-            to the client. :func:`platform_proxy_filters` gives all four
-            filters as every enlace strategy applies them.
+            to the client. Unset: the platform's lists
+            (:data:`PLATFORM_CREDENTIAL_REQUEST_HEADERS`,
+            :data:`PLATFORM_UNSAFE_RESPONSE_HEADERS`); ``None``: none.
+            :func:`platform_proxy_filters` gives all four filters as every
+            enlace strategy applies them, with its *forward_credentials*
+            switch and the platform's renamed session cookie.
         add_request_headers: ``{name: value}`` headers the proxy adds, for an
             upstream that wants a token the browser must never hold. A ``str``
             is sent as is; a ``Path`` is read on every request (so a rotated
@@ -389,13 +410,28 @@ def make_proxy_app(
     Returns:
         An ASGI callable.
     """
+    platform = platform_proxy_filters()
+    if cookie_filter is PLATFORM_DEFAULT:
+        cookie_filter = platform["cookie_filter"]
+    if set_cookie_filter is PLATFORM_DEFAULT:
+        # Inherits a given cookie filter (as ever); an unset one means the
+        # platform's, and an explicit ``None`` cookie filter does not weaken it.
+        set_cookie_filter = (
+            platform["set_cookie_filter"]
+            if cookie_filter is None or cookie_filter is platform["cookie_filter"]
+            else cookie_filter
+        )
+    if drop_request_headers is PLATFORM_DEFAULT:
+        drop_request_headers = platform["drop_request_headers"]
+    if drop_response_headers is PLATFORM_DEFAULT:
+        drop_response_headers = platform["drop_response_headers"]
     return _HttpxProxy(
         upstream=upstream,
         strip_prefix=strip_prefix,
         cookie_filter=cookie_filter,
         set_cookie_filter=set_cookie_filter,
-        drop_request_headers=drop_request_headers,
-        drop_response_headers=drop_response_headers,
+        drop_request_headers=drop_request_headers or (),
+        drop_response_headers=drop_response_headers or (),
         add_request_headers=add_request_headers,
         routes=routes,
         refuse_cross_site_writes=refuse_cross_site_writes,
