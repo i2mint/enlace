@@ -48,11 +48,11 @@ ones, never a link that leaves the folder or points at a hidden entry; at most
 
 ### Classes
 
-| [`AppDataConfig`](#enlace.data_serve.AppDataConfig)(\*[, root, serve, listing])   | An app's `[data]` table in `app.toml`.                                                                                 |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| [`ServedFiles`](#enlace.data_serve.ServedFiles)(directory, \*[, listing, ...])  | [`DataFiles`](enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list. |
+| [`AppDataConfig`](#enlace.data_serve.AppDataConfig)(\*[, root, serve, listing, ...])   | An app's `[data]` table in `app.toml`.                                                                                 |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`ServedFiles`](#enlace.data_serve.ServedFiles)(directory, \*[, listing, ...])       | [`DataFiles`](enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list. |
 
-### *class* enlace.data_serve.AppDataConfig(\*, root='', serve=<factory>, listing=False)
+### *class* enlace.data_serve.AppDataConfig(\*, root='', serve=<factory>, listing=False, dirs=<factory>, runtime_dirs=<factory>)
 
 Bases: `BaseModel`
 

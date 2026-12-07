@@ -1,4 +1,4 @@
-> built 2026-12-06 21:38 UTC from c3d6f93 (main) · enlace 0.1.90. Details: build_info.json
+> built 2026-12-07 09:54 UTC from 4b0cb21 (main) · enlace 0.1.91. Details: build_info.json
 
 # index.html.md
 
@@ -2310,11 +2310,11 @@ ones, never a link that leaves the folder or points at a hidden entry; at most
 
 ### Classes
 
-| [`AppDataConfig`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.AppDataConfig)(\*[, root, serve, listing])   | An app's `[data]` table in `app.toml`.                                                                                 |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| [`ServedFiles`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.ServedFiles)(directory, \*[, listing, ...])  | [`DataFiles`](_autosummary/enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list. |
+| [`AppDataConfig`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.AppDataConfig)(\*[, root, serve, listing, ...])   | An app's `[data]` table in `app.toml`.                                                                                 |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`ServedFiles`](_autosummary/enlace.data_serve.html.md#enlace.data_serve.ServedFiles)(directory, \*[, listing, ...])       | [`DataFiles`](_autosummary/enlace.data_mounts.html.md#enlace.data_mounts.DataFiles) that hides dotfiles, can list. |
 
-### *class* enlace.data_serve.AppDataConfig(\*, root='', serve=<factory>, listing=False)
+### *class* enlace.data_serve.AppDataConfig(\*, root='', serve=<factory>, listing=False, dirs=<factory>, runtime_dirs=<factory>)
 
 Bases: `BaseModel`
 
@@ -5927,16 +5927,18 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-06 21:38 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f93</code></a> on branch <code>main</code>, for **enlace 0.1.90** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 09:54 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/4b0cb2136a795b71c6b8b87418f2e95646145d7a"><code>4b0cb21</code></a> on branch <code>main</code>, for **enlace 0.1.91** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.1.91) is behind the latest release on PyPI (0.1.92): `pip install enlace` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a"><code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/4b0cb2136a795b71c6b8b87418f2e95646145d7a"><code>4b0cb2136a795b71c6b8b87418f2e95646145d7a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5947,9 +5949,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47704898314">47704898314</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/47794490343">47794490343</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a</code> (in the history of the built commit) |
+| Event commit | <code>4b0cb2136a795b71c6b8b87418f2e95646145d7a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5974,13 +5976,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.90/">0.1.90</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.92/">0.1.92</a>, newer than the documented version (0.1.91).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout c3d6f937ddc3788bdcfc2ffac823ccc670e5ea7a
+git checkout 4b0cb2136a795b71c6b8b87418f2e95646145d7a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

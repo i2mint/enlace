@@ -337,7 +337,7 @@ ones, never a link that leaves the folder or points at a hidden entry; at most
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.data_serve.AppDataConfig" title="enlace.data_serve.AppDataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppDataConfig</span></code></a>(*[, root, serve, listing])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.data_serve.AppDataConfig" title="enlace.data_serve.AppDataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppDataConfig</span></code></a>(*[, root, serve, listing, ...])</p></td>
 <td><p>An app's <code class="docutils literal notranslate"><span class="pre">[data]</span></code> table in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.data_serve.ServedFiles" title="enlace.data_serve.ServedFiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ServedFiles</span></code></a>(directory, *[, listing, ...])</p></td>
@@ -348,7 +348,7 @@ ones, never a link that leaves the folder or points at a hidden entry; at most
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="enlace.data_serve.AppDataConfig">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.data_serve.</span></span><span class="sig-name descname"><span class="pre">AppDataConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">serve</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/data_serve.html#AppDataConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.data_serve.AppDataConfig" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.data_serve.</span></span><span class="sig-name descname"><span class="pre">AppDataConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">serve</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">listing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runtime_dirs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/data_serve.html#AppDataConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.data_serve.AppDataConfig" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></p>
 <p>An app’s <code class="docutils literal notranslate"><span class="pre">[data]</span></code> table in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>. Strict: a typo fails discovery.</p>
 <dl class="field-list simple">
@@ -509,7 +509,7 @@ ones, never a link that leaves the folder or points at a hidden entry; at most
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=19fe4ac2"></script>
+</div><script src="../_static/documentation_options.js?v=b0be3ea4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

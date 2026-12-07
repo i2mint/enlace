@@ -345,6 +345,17 @@
     <span class="n">listing</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Answer a JSON listing for a served folder's URL."</span>
     <span class="p">)</span>
+    <span class="c1"># Owned by the deploy tool (tw_platform's deploy.py: what ships / what only the</span>
+    <span class="c1"># server writes). enlace does not act on them, but must accept them: rejecting</span>
+    <span class="c1"># them crashed a whole backend at boot (2026-12-07), taking every app down.</span>
+    <span class="n">dirs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"Data subfolders the deploy tool ships (ignored by enlace)."</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">runtime_dirs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"Data subfolders only the server writes (ignored by enlace)."</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"serve"</span><span class="p">)</span>
     <span class="nd">@classmethod</span>
@@ -524,7 +535,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=19fe4ac2"></script>
+</div><script src="../../_static/documentation_options.js?v=b0be3ea4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
