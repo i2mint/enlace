@@ -74,6 +74,17 @@ class AppDataConfig(BaseModel):
     listing: bool = Field(
         default=False, description="Answer a JSON listing for a served folder's URL."
     )
+    # Owned by the deploy tool (tw_platform's deploy.py: what ships / what only the server
+    # writes). enlace does not act on them, but must accept them: rejecting them crashed a
+    # whole backend at boot (2026-12-07), taking every app down.
+    dirs: list[str] = Field(
+        default_factory=list,
+        description="Data subfolders the deploy tool ships (ignored by enlace).",
+    )
+    runtime_dirs: list[str] = Field(
+        default_factory=list,
+        description="Data subfolders only the server writes (ignored by enlace).",
+    )
 
     @field_validator("serve")
     @classmethod
