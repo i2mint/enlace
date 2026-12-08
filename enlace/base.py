@@ -436,9 +436,7 @@ class AppConfig(BaseModel):
             return v
         v = v.strip()
         if not v.startswith("https://") or len(v) <= len("https://"):
-            raise ValueError(
-                f"launch_url must be an absolute https:// URL, got {v!r}"
-            )
+            raise ValueError(f"launch_url must be an absolute https:// URL, got {v!r}")
         return v
 
     @field_validator("rate_limit")

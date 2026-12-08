@@ -853,8 +853,8 @@ def _app_launch(app: AppConfig) -> tuple[bool, Optional[str]]:
     and a ``process`` connector (an MCP endpoint) has a route but no human page.
     An explicit ``app.toml`` ``launchable`` overrides the mode-derived default.
     A ``launch_url`` (a link app) is launchable at that URL unless ``launchable``
-    says otherwise. An app that failed to load (it is serving a 500 stub) is never launchable,
-    whatever its app.toml says.
+    says otherwise. An app that failed to load (it is serving a 500 stub) is
+    never launchable, whatever its app.toml says.
     """
     if app.import_error is not None:
         return False, None
