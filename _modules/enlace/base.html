@@ -563,6 +563,16 @@
             <span class="s2">"Empty list means any authenticated user allowed."</span>
         <span class="p">),</span>
     <span class="p">)</span>
+    <span class="c1"># Opaque to enlace (Any, never validated here), like allowed_users' entries: the</span>
+    <span class="c1"># auth plugin owns the vocabulary and reports a bad value without stopping</span>
+    <span class="c1"># the platform (enlace_auth.features).</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"app.toml [features]: the app's per-user feature switches, carried "</span>
+            <span class="s2">"as written for the auth plugin (see enlace_auth.features)."</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
     <span class="n">user_store</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
@@ -1157,7 +1167,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=b0be3ea4"></script>
+</div><script src="../../_static/documentation_options.js?v=900fa44f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
