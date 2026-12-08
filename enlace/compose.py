@@ -852,11 +852,14 @@ def _app_launch(app: AppConfig) -> tuple[bool, Optional[str]]:
     (typola) has no local frontend but serves a working UI at its route prefix,
     and a ``process`` connector (an MCP endpoint) has a route but no human page.
     An explicit ``app.toml`` ``launchable`` overrides the mode-derived default.
-    An app that failed to load (it is serving a 500 stub) is never launchable,
-    whatever its app.toml says.
+    A ``launch_url`` (a link app) is launchable at that URL unless ``launchable``
+    says otherwise. An app that failed to load (it is serving a 500 stub) is
+    never launchable, whatever its app.toml says.
     """
     if app.import_error is not None:
         return False, None
+    if app.launch_url and app.launchable is not False:
+        return True, app.launch_url
     has_frontend = app.has_frontend
     if app.launchable is not None:
         launchable = app.launchable

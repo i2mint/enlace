@@ -351,6 +351,16 @@ class AppConfig(BaseModel):
     keywords: list[str] = Field(default_factory=list)
     icon: str = ""
     launchable: Optional[bool] = None
+    launch_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "An absolute https URL the launcher opens for this app instead of its "
+            "own mount (``/{name}/``): a link app, whose real home is elsewhere "
+            "(another host, GitHub Pages). The app keeps its tile, icon and "
+            "metadata here; whatever it serves at ``/{name}/`` (a redirect page, "
+            "say) is for visitors who type that address."
+        ),
+    )
     listed: bool = Field(
         default=True,
         description=(
@@ -418,6 +428,16 @@ class AppConfig(BaseModel):
         if self.page_from_package is not None:
             return True
         return bool(self.frontend_dir and self.frontend_dir.is_dir())
+
+    @field_validator("launch_url")
+    @classmethod
+    def _validate_launch_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v.startswith("https://") or len(v) <= len("https://"):
+            raise ValueError(f"launch_url must be an absolute https:// URL, got {v!r}")
+        return v
 
     @field_validator("rate_limit")
     @classmethod
