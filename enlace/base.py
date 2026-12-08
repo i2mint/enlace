@@ -271,6 +271,16 @@ class AppConfig(BaseModel):
             "Empty list means any authenticated user allowed."
         ),
     )
+    # Opaque to enlace (Any, never validated here), like allowed_users' entries: the
+    # auth plugin owns the vocabulary and reports a bad value without stopping
+    # the platform (enlace_auth.features).
+    features: Optional[Any] = Field(
+        default=None,
+        description=(
+            "app.toml [features]: the app's per-user feature switches, carried "
+            "as written for the auth plugin (see enlace_auth.features)."
+        ),
+    )
     user_store: bool = Field(
         default=False,
         description=(

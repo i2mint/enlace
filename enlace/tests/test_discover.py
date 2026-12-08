@@ -567,3 +567,39 @@ def test_discover_apps_forwards_the_policy(tmp_apps_dir):
     assert [a.name for a in recorded.apps] == ["broken", "ok"]
     assert recorded.apps[0].import_error is not None
     assert recorded.apps[1].import_error is None
+
+
+def test_app_toml_features_are_carried_as_written(tmp_apps_dir):
+    """``[features]`` reaches the auth plugin untouched (enlace_auth.features).
+
+    A free-form table: its keys are the app's own feature names, so a feature
+    named like a security switch (``csrf_preview``) is not a near miss.
+    """
+    app_dir = tmp_apps_dir / "cam"
+    (app_dir / "frontend").mkdir(parents=True)
+    (app_dir / "frontend" / "index.html").write_text("<html></html>")
+    (app_dir / "app.toml").write_text(
+        'access = "public"\n[features]\ndescribe = "family"\n'
+        'csrf_preview = ["owner", "@testers"]\nkill = false\n'
+    )
+    (app,) = _make_discoverer().discover(tmp_apps_dir)
+    assert app.features == {
+        "describe": "family",
+        "csrf_preview": ["owner", "@testers"],
+        "kill": False,
+    }
+
+
+def test_an_app_without_features_has_none(single_app_dir):
+    (app,) = _make_discoverer().discover(single_app_dir)
+    assert app.features is None
+
+
+def test_a_features_value_that_is_not_a_table_does_not_stop_discovery(tmp_apps_dir):
+    """The plugin reports it and turns nothing on; one app's typo stops nothing."""
+    app_dir = tmp_apps_dir / "cam"
+    (app_dir / "frontend").mkdir(parents=True)
+    (app_dir / "frontend" / "index.html").write_text("<html></html>")
+    (app_dir / "app.toml").write_text('access = "public"\nfeatures = "family"\n')
+    (app,) = _make_discoverer().discover(tmp_apps_dir)
+    assert app.features == "family"
