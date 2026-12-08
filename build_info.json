@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T17:06:49Z",
+  "built_at": "2026-12-08T17:25:21Z",
   "package": {
     "name": "enlace",
-    "version": "0.1.92",
+    "version": "0.1.93",
     "display_name": "enlace",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "1091c25e1df8997e26652555bbf877c04dbbcd43",
-    "short_commit": "1091c25",
+    "commit": "d44bbaa9a614c806a7072c31650699026dcd9ff4",
+    "short_commit": "d44bbaa",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/enlace",
-    "commit_url": "https://github.com/i2mint/enlace/commit/1091c25e1df8997e26652555bbf877c04dbbcd43",
+    "commit_url": "https://github.com/i2mint/enlace/commit/d44bbaa9a614c806a7072c31650699026dcd9ff4",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/enlace",
-    "sha": "1091c25e1df8997e26652555bbf877c04dbbcd43",
+    "sha": "d44bbaa9a614c806a7072c31650699026dcd9ff4",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48113904167",
-    "run_url": "https://github.com/i2mint/enlace/actions/runs/48113904167",
+    "run_id": "48117686746",
+    "run_url": "https://github.com/i2mint/enlace/actions/runs/48117686746",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.92",
+    "latest": "0.1.93",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout 1091c25e1df8997e26652555bbf877c04dbbcd43\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout d44bbaa9a614c806a7072c31650699026dcd9ff4\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
