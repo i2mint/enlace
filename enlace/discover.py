@@ -462,6 +462,7 @@ _CORE_TOML_FIELD_MAP = {
     "keywords": "keywords",
     "icon": "icon",
     "launchable": "launchable",
+    "launch_url": "launch_url",
     "listed": "listed",
     # Refuse to boot rather than mount a 500 stub (see AppConfig.fail_hard).
     "fail_hard": "fail_hard",

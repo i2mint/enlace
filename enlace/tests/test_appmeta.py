@@ -354,6 +354,42 @@ def test_external_app_is_launchable_at_route_prefix():
     assert item["launch_url"] == "/typola/"
 
 
+def test_launch_url_makes_a_link_app():
+    """An app whose home is elsewhere: its tile opens the declared URL."""
+    app = AppConfig(
+        name="tapwise",
+        route_prefix="/api/tapwise",
+        app_type="frontend_only",
+        access="public",
+        launch_url="https://example.github.io/tapwise/",
+    )
+    cfg = PlatformConfig(apps=[app])
+    item = TestClient(build_backend(cfg)).get("/_apps").json()["apps"][0]
+    assert item["launchable"] is True
+    assert item["launch_url"] == "https://example.github.io/tapwise/"
+    # launchable = false still wins
+    hidden = app.model_copy(update={"launchable": False})
+    item = TestClient(build_backend(PlatformConfig(apps=[hidden]))).get("/_apps")
+    assert item.json()["apps"][0]["launch_url"] is None
+
+
+@pytest.mark.parametrize("bad", ["http://x.org/", "/tapwise/", "javascript:alert(1)", "https://"])
+def test_launch_url_must_be_absolute_https(bad):
+    with pytest.raises(ValueError, match="launch_url"):
+        AppConfig(name="x", route_prefix="/x", app_type="frontend_only", launch_url=bad)
+
+
+def test_launch_url_is_read_from_app_toml(tmp_path):
+    from enlace.discover import discover_apps
+
+    app_dir = tmp_path / "apps" / "tapwise"
+    (app_dir / "frontend").mkdir(parents=True)
+    (app_dir / "frontend" / "index.html").write_text("<title>t</title>")
+    (app_dir / "app.toml").write_text('launch_url = "https://example.github.io/tapwise/"\n')
+    apps = discover_apps(PlatformConfig(apps_dirs=[tmp_path / "apps"])).apps
+    assert [a.launch_url for a in apps] == ["https://example.github.io/tapwise/"]
+
+
 # ---------------------------------------------------------------------------
 # listed = false: link-only apps (served, but not advertised)
 # ---------------------------------------------------------------------------
