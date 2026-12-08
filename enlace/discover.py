@@ -445,6 +445,7 @@ _CORE_TOML_FIELD_MAP = {
     "shared_password_env": "shared_password_env",
     "allowed_users": "allowed_users",
     "user_store": "user_store",
+    "features": "features",
     # CSRF on the app's own write paths; consumed by enlace_auth, like access.
     "csrf": "csrf",
     "display_name": "display_name",
@@ -491,7 +492,9 @@ def _resolved_field_map() -> tuple[dict[str, str], set[str]]:
 
 # app.toml tables whose keys are the app's own data (env var names, paths,
 # header names), never enlace keys: a near-miss check must not look inside.
-_FREE_FORM_TABLES = frozenset({"env", "rate_limit", "response_headers", "data_mounts"})
+_FREE_FORM_TABLES = frozenset(
+    {"env", "rate_limit", "response_headers", "data_mounts", "features"}
+)
 
 
 def _refuse_misplaced_security_keys(toml_data: dict, *, name: str = "csrf") -> None:

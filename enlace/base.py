@@ -271,6 +271,16 @@ class AppConfig(BaseModel):
             "Empty list means any authenticated user allowed."
         ),
     )
+    features: Optional[dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "app.toml [features]: who gets each of the app's features, "
+            "`name = \"<ring>\"` (or a list of rings, @groups, emails, '*'; true "
+            "for the platform's default ring, false for nobody). Carried as "
+            "written: the auth plugin (enlace_auth.features) resolves it against "
+            "the platform's [auth.rings] and sets request.state.features."
+        ),
+    )
     user_store: bool = Field(
         default=False,
         description=(
