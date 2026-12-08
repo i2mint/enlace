@@ -593,3 +593,13 @@ def test_app_toml_features_are_carried_as_written(tmp_apps_dir):
 def test_an_app_without_features_has_none(single_app_dir):
     (app,) = _make_discoverer().discover(single_app_dir)
     assert app.features is None
+
+
+def test_a_features_value_that_is_not_a_table_does_not_stop_discovery(tmp_apps_dir):
+    """The plugin reports it and turns nothing on; one app's typo stops nothing."""
+    app_dir = tmp_apps_dir / "cam"
+    (app_dir / "frontend").mkdir(parents=True)
+    (app_dir / "frontend" / "index.html").write_text("<html></html>")
+    (app_dir / "app.toml").write_text('access = "public"\nfeatures = "family"\n')
+    (app,) = _make_discoverer().discover(tmp_apps_dir)
+    assert app.features == "family"

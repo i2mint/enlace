@@ -271,14 +271,14 @@ class AppConfig(BaseModel):
             "Empty list means any authenticated user allowed."
         ),
     )
-    features: Optional[dict[str, Any]] = Field(
+    # Opaque to enlace (Any, never validated here), like allowed_users' entries: the
+    # auth plugin owns the vocabulary and reports a bad value without stopping
+    # the platform (enlace_auth.features).
+    features: Optional[Any] = Field(
         default=None,
         description=(
-            "app.toml [features]: who gets each of the app's features, "
-            "`name = \"<ring>\"` (or a list of rings, @groups, emails, '*'; true "
-            "for the platform's default ring, false for nobody). Carried as "
-            "written: the auth plugin (enlace_auth.features) resolves it against "
-            "the platform's [auth.rings] and sets request.state.features."
+            "app.toml [features]: the app's per-user feature switches, carried "
+            "as written for the auth plugin (see enlace_auth.features)."
         ),
     )
     user_store: bool = Field(
