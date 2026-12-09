@@ -37,6 +37,7 @@ def _app(apps_dir, name, toml=""):
 
 
 def _client(tmp_path, **platform):
+    platform.setdefault("max_body_bytes", MiB)  # a small cap, quick to cross
     apps = tmp_path / "apps"
     _app(apps, "plain")
     _app(apps, "uploads", "[http]\nmax_body_bytes = 5_000_000\n")
@@ -50,8 +51,21 @@ def client(tmp_path):
     return _client(tmp_path)
 
 
-def test_default_cap_is_one_mebibyte():
-    assert PlatformConfig().max_body_bytes == DEFAULT_MAX_BODY_BYTES == MiB
+def test_the_default_cap_lets_a_typical_upload_through():
+    # A 1 MiB default refused every upload on a platform whose apps declared no
+    # cap (0.1.94): an app must not have to change to keep taking files.
+    assert PlatformConfig().max_body_bytes == DEFAULT_MAX_BODY_BYTES == 100 * MiB
+    twenty_mb_audio = 20 * MiB
+    mw = BodyLimitMiddleware(None, default=DEFAULT_MAX_BODY_BYTES)
+    assert twenty_mb_audio <= mw.limit_for("/api/any_app/upload")
+
+
+def test_a_20_mb_upload_reaches_an_app_that_declares_nothing(tmp_path):
+    apps = tmp_path / "apps"
+    _app(apps, "plain")
+    client = TestClient(build_backend(discover_apps(PlatformConfig(apps_dir=apps))))
+    r = client.post("/api/plain/echo", content=b"x" * (20 * MiB))
+    assert r.status_code == 200 and r.json() == {"received": 20 * MiB}
 
 
 def test_a_body_under_the_cap_reaches_the_app(client):
@@ -62,8 +76,29 @@ def test_a_body_under_the_cap_reaches_the_app(client):
 def test_a_declared_length_over_the_cap_is_refused(client):
     r = client.post("/api/plain/echo", content=b"x" * (MiB + 1))
     assert r.status_code == 413
-    assert str(MiB) in r.json()["detail"]
+    body = r.json()
+    assert body["size_bytes"] == MiB + 1 and body["limit_bytes"] == MiB
+    assert "File too large: 1.0 MB sent, the limit here is 1.0 MB" in body["detail"]
     assert r.headers["connection"] == "close"
+
+
+def test_every_refusal_is_logged_with_path_mount_size_and_cap(client, caplog):
+    with caplog.at_level("WARNING", logger="enlace.body_limit"):
+        client.post("/api/plain/echo", content=b"x" * (MiB + 1))
+    line = caplog.text
+    assert "413" in line and "POST /api/plain/echo" in line
+    assert "/api/plain" in line and str(MiB + 1) in line and str(MiB) in line
+
+
+def test_a_streamed_refusal_is_logged_and_has_no_size(client, caplog):
+    def chunks():
+        for _ in range(3):
+            yield b"x" * MiB
+
+    with caplog.at_level("WARNING", logger="enlace.body_limit"):
+        r = client.post("/api/plain/echo", content=chunks())
+    assert r.status_code == 413 and r.json()["size_bytes"] is None
+    assert "chunked body" in caplog.text
 
 
 def test_a_streamed_body_over_the_cap_is_refused(client):
@@ -245,7 +280,8 @@ def test_a_shorter_mount_never_sets_a_longer_ones_cap(tmp_path):
     apps = tmp_path / "apps"
     _app(apps, "plain")
     _app(apps, "api", "[http]\nmax_body_bytes = 0\n")
-    client = TestClient(build_backend(discover_apps(PlatformConfig(apps_dir=apps))))
+    config = PlatformConfig(apps_dir=apps, max_body_bytes=MiB)
+    client = TestClient(build_backend(discover_apps(config)))
     body = b"x" * (MiB + 1)
     assert client.post("/api/plain/echo", content=body).status_code == 413
     assert client.post("/api/api/echo", content=body).status_code == 200

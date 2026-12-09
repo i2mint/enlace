@@ -422,14 +422,14 @@ The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBuc
 
 ### Request-body cap
 
-Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in `app.toml`, and the platform's default is set in `platform.toml` (`0` means no cap, in either):
+Every request body is capped at 100 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway, while the audio, images, PDFs and short videos apps take still go through with nothing declared. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. Each refusal is logged at WARNING (method, path, the mount that set the cap, size, cap), and the `413` body carries `detail` ("File too large: 2.6 MB sent, the limit here is 1.0 MB ..."), `size_bytes` and `limit_bytes`. A browser still sending the body usually sees only a network error ("Load failed"), so a front end that uploads should check the file size against its cap before sending. An app that takes larger files raises its own cap in `app.toml`, one that takes only small JSON may lower it, and the platform's default is set in `platform.toml` (`0` means no cap, in either):
 
 ```toml
 [http]                      # app.toml
-max_body_bytes = 50_000_000
+max_body_bytes = 2_000_000_000
 
 [platform]                  # platform.toml
-max_body_bytes = 1_048_576
+max_body_bytes = 104_857_600
 ```
 
 An app's cap covers its API and its page; paths no app owns (such as `/auth/*`) get the platform's. The middleware is `enlace.body_limit.BodyLimitMiddleware`, pure ASGI, and it buffers nothing.
