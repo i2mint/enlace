@@ -16,6 +16,7 @@ enlace.body\_limit
    
       add_body_limit
       body_limits_for_apps
+      too_large_detail
    
    .. rubric:: Classes
 

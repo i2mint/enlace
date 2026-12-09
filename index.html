@@ -734,12 +734,12 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 </section>
 <section id="request-body-cap">
 <h3>Request-body cap<a class="headerlink" href="#request-body-cap" title="Link to this heading">¶</a></h3>
-<p>Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets <code class="docutils literal notranslate"><span class="pre">413</span></code> before the app reads it: at once when its <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>, and the platform’s default is set in <code class="docutils literal notranslate"><span class="pre">platform.toml</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> means no cap, in either):</p>
+<p>Every request body is capped at 100 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway, while the audio, images, PDFs and short videos apps take still go through with nothing declared. A body over the cap gets <code class="docutils literal notranslate"><span class="pre">413</span></code> before the app reads it: at once when its <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> says so, else at the chunk that crosses the cap. Each refusal is logged at WARNING (method, path, the mount that set the cap, size, cap), and the <code class="docutils literal notranslate"><span class="pre">413</span></code> body carries <code class="docutils literal notranslate"><span class="pre">detail</span></code> (“File too large: 2.6 MB sent, the limit here is 1.0 MB …”), <code class="docutils literal notranslate"><span class="pre">size_bytes</span></code> and <code class="docutils literal notranslate"><span class="pre">limit_bytes</span></code>. A browser still sending the body usually sees only a network error (“Load failed”), so a front end that uploads should check the file size against its cap before sending. An app that takes larger files raises its own cap in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>, one that takes only small JSON may lower it, and the platform’s default is set in <code class="docutils literal notranslate"><span class="pre">platform.toml</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> means no cap, in either):</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[http]</span><span class="w">                      </span><span class="c1"># app.toml</span>
-<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">50_000_000</span>
+<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2_000_000_000</span>
 
 <span class="k">[platform]</span><span class="w">                  </span><span class="c1"># platform.toml</span>
-<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1_048_576</span>
+<span class="n">max_body_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">104_857_600</span>
 </pre></div>
 </div>
 <p>An app’s cap covers its API and its page; paths no app owns (such as <code class="docutils literal notranslate"><span class="pre">/auth/*</span></code>) get the platform’s. The middleware is <code class="docutils literal notranslate"><span class="pre">enlace.body_limit.BodyLimitMiddleware</span></code>, pure ASGI, and it buffers nothing.</p>
@@ -806,7 +806,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 17:25 UTC from <a href="https://github.com/i2mint/enlace/commit/d44bbaa9a614c806a7072c31650699026dcd9ff4">d44bbaa</a> (main) · enlace 0.1.93 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-09 14:12 UTC from <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583">f5ddee9</a> (main) · enlace 0.1.94 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -891,7 +891,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=394fd029"></script>
+</div><script src="_static/documentation_options.js?v=d16c9199"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

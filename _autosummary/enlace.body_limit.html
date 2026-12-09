@@ -282,13 +282,15 @@
 the process before any handler code runs, so without a cap every public write
 endpoint of every composed app is a memory lever for an anonymous caller. enlace
 puts one cap in front of all of them:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># platform.toml: the platform-wide default (1 MiB; 0 turns the cap off)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># platform.toml: the platform-wide default (100 MiB; 0 turns the cap off)</span>
 <span class="p">[</span><span class="n">platform</span><span class="p">]</span>
-<span class="n">max_body_bytes</span> <span class="o">=</span> <span class="mi">1_048_576</span>
+<span class="n">max_body_bytes</span> <span class="o">=</span> <span class="mi">104_857_600</span>
 
 <span class="c1"># app.toml of an app that takes uploads: a larger cap, for its paths only</span>
 <span class="p">[</span><span class="n">http</span><span class="p">]</span>
-<span class="n">max_body_bytes</span> <span class="o">=</span> <span class="mi">50_000_000</span>      <span class="c1"># 0: no cap for this app</span>
+<span class="n">max_body_bytes</span> <span class="o">=</span> <span class="mi">2_000_000_000</span>   <span class="c1"># 0: no cap for this app</span>
+<span class="c1"># or a tighter one for an app that only takes small JSON:</span>
+<span class="c1"># max_body_bytes = 1_048_576</span>
 </pre></div>
 </div>
 <p><strong>How it refuses.</strong> A request whose <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> is over the cap gets <code class="docutils literal notranslate"><span class="pre">413</span></code>
@@ -297,7 +299,21 @@ before the app is called, so not a byte of the body is read (with <code class="d
 is counted as the app reads it; at the chunk that crosses the cap the read fails,
 the app is abandoned, and the client gets <code class="docutils literal notranslate"><span class="pre">413</span></code> unless the app had already
 started its response, in which case the connection is cut. The cap is the most
-the app can be made to read, never a buffer: nothing is held here.</p>
+the app can be made to read, never a buffer: nothing is held here. Every refusal
+is logged at WARNING with the method, the path, the mount that set the cap, the
+size and the cap, and the <code class="docutils literal notranslate"><span class="pre">413</span></code> body says the same in words (<code class="docutils literal notranslate"><span class="pre">detail</span></code>) and in
+numbers (<code class="docutils literal notranslate"><span class="pre">size_bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">limit_bytes</span></code>).</p>
+<p><strong>What a browser sees.</strong> The <code class="docutils literal notranslate"><span class="pre">413</span></code> goes out before the body is read, with
+<code class="docutils literal notranslate"><span class="pre">Connection:</span> <span class="pre">close</span></code>, so a browser still sending the body usually reports a
+network error (<code class="docutils literal notranslate"><span class="pre">TypeError:</span> <span class="pre">Load</span> <span class="pre">failed</span></code> in Safari, <code class="docutils literal notranslate"><span class="pre">Failed</span> <span class="pre">to</span> <span class="pre">fetch</span></code> in
+Chrome) and the page never sees the status or the detail. A front end that
+uploads should compare the file’s size with its app’s cap before sending, and
+say “file too large (N MB, limit M MB)” itself.</p>
+<p><strong>Why the default is generous.</strong> An app must not have to change to keep working
+under enlace, and apps take audio, video, images and PDFs. A 1 MiB default
+(0.1.94) refused every upload on a platform whose apps declared no cap, so the
+default is 100 MiB: a bound on what an anonymous caller can make an app read,
+not a size policy. An app that only takes small JSON can declare less.</p>
 <p><strong>Which cap.</strong> A request belongs to the app with the longest mount covering it (its
 API at <code class="docutils literal notranslate"><span class="pre">route_prefix</span></code> and its page at <code class="docutils literal notranslate"><span class="pre">/{name}</span></code>), matched by whole segments as
 <a class="reference internal" href="enlace.response_headers.html#module-enlace.response_headers" title="enlace.response_headers"><code class="xref py py-mod docutils literal notranslate"><span class="pre">enlace.response_headers</span></code></a> does; that app’s <code class="docutils literal notranslate"><span class="pre">[http]</span> <span class="pre">max_body_bytes</span></code> applies,
@@ -312,7 +328,7 @@ the <code class="docutils literal notranslate"><span class="pre">413</span></cod
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.body_limit.DEFAULT_MAX_BODY_BYTES" title="enlace.body_limit.DEFAULT_MAX_BODY_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAX_BODY_BYTES</span></code></a></p></td>
-<td><p>1 MiB, ample for JSON and form posts.</p></td>
+<td><p>100 MiB, enough for the audio, images, PDFs and short videos apps take without declaring anything.</p></td>
 </tr>
 </tbody>
 </table>
@@ -326,6 +342,9 @@ the <code class="docutils literal notranslate"><span class="pre">413</span></cod
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#enlace.body_limit.body_limits_for_apps" title="enlace.body_limit.body_limits_for_apps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">body_limits_for_apps</span></code></a>(apps, *, default)</p></td>
 <td><p>Mount -&gt; cap for every app: its <code class="docutils literal notranslate"><span class="pre">[http]</span> <span class="pre">max_body_bytes</span></code>, else <em>default</em>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#enlace.body_limit.too_large_detail" title="enlace.body_limit.too_large_detail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">too_large_detail</span></code></a>(*, size, limit)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">413</span></code> body: a sentence for people and the numbers for a client.</p></td>
 </tr>
 </tbody>
 </table>
@@ -377,13 +396,26 @@ mount (<code class="docutils literal notranslate"><span class="pre">/api/upload<
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="enlace.body_limit.BodyLimitMiddleware.mount_for">
+<span class="sig-name descname"><span class="pre">mount_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/body_limit.html#BodyLimitMiddleware.mount_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.body_limit.BodyLimitMiddleware.mount_for" title="Link to this definition">¶</a></dt>
+<dd><p>The mount whose cap applies to <em>path</em>, <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the platform’s.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="enlace.body_limit.DEFAULT_MAX_BODY_BYTES">
-<span class="sig-prename descclassname"><span class="pre">enlace.body_limit.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_BODY_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1048576</span></span><a class="headerlink" href="#enlace.body_limit.DEFAULT_MAX_BODY_BYTES" title="Link to this definition">¶</a></dt>
-<dd><p>1 MiB, ample
-for JSON and form posts. Upload apps raise it in their own <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">enlace.body_limit.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_BODY_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">104857600</span></span><a class="headerlink" href="#enlace.body_limit.DEFAULT_MAX_BODY_BYTES" title="Link to this definition">¶</a></dt>
+<dd><p>100 MiB,
+enough for the audio, images, PDFs and short videos apps take without declaring
+anything. An app taking more raises it in its <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>; one taking only
+small JSON may lower it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The platform default when <code class="docutils literal notranslate"><span class="pre">[platform]</span> <span class="pre">max_body_bytes</span></code> is not set</p>
@@ -413,6 +445,25 @@ applies under <code class="docutils literal notranslate"><span class="pre">/{nam
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="enlace.body_limit.too_large_detail">
+<span class="sig-prename descclassname"><span class="pre">enlace.body_limit.</span></span><span class="sig-name descname"><span class="pre">too_large_detail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/body_limit.html#too_large_detail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.body_limit.too_large_detail" title="Link to this definition">¶</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">413</span></code> body: a sentence for people and the numbers for a client.</p>
+<p><em>size</em> is the declared length, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a streamed body (whose size is
+unknown: it was cut at the cap).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">too_large_detail</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mi">2_621_440</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1_048_576</span><span class="p">)[</span><span class="s2">"detail"</span><span class="p">]</span>
+<span class="go">'File too large: 2.6 MB sent, the limit here is 1.0 MB (1048576 bytes).'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">too_large_detail</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1_048_576</span><span class="p">)[</span><span class="s2">"size_bytes"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -473,11 +524,13 @@ applies under <code class="docutils literal notranslate"><span class="pre">/{nam
 <li><a class="reference internal" href="#">enlace.body_limit</a><ul>
 <li><a class="reference internal" href="#enlace.body_limit.BodyLimitMiddleware"><code class="docutils literal notranslate"><span class="pre">BodyLimitMiddleware</span></code></a><ul>
 <li><a class="reference internal" href="#enlace.body_limit.BodyLimitMiddleware.limit_for"><code class="docutils literal notranslate"><span class="pre">BodyLimitMiddleware.limit_for()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.body_limit.BodyLimitMiddleware.mount_for"><code class="docutils literal notranslate"><span class="pre">BodyLimitMiddleware.mount_for()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#enlace.body_limit.DEFAULT_MAX_BODY_BYTES"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_BODY_BYTES</span></code></a></li>
 <li><a class="reference internal" href="#enlace.body_limit.add_body_limit"><code class="docutils literal notranslate"><span class="pre">add_body_limit()</span></code></a></li>
 <li><a class="reference internal" href="#enlace.body_limit.body_limits_for_apps"><code class="docutils literal notranslate"><span class="pre">body_limits_for_apps()</span></code></a></li>
+<li><a class="reference internal" href="#enlace.body_limit.too_large_detail"><code class="docutils literal notranslate"><span class="pre">too_large_detail()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -489,7 +542,7 @@ applies under <code class="docutils literal notranslate"><span class="pre">/{nam
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=394fd029"></script>
+</div><script src="../_static/documentation_options.js?v=d16c9199"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

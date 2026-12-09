@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T17:25:21Z",
+  "built_at": "2026-12-09T14:12:42Z",
   "package": {
     "name": "enlace",
-    "version": "0.1.93",
+    "version": "0.1.94",
     "display_name": "enlace",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "d44bbaa9a614c806a7072c31650699026dcd9ff4",
-    "short_commit": "d44bbaa",
+    "commit": "f5ddee99455d570da83584d1274c06e9881cb583",
+    "short_commit": "f5ddee9",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/enlace",
-    "commit_url": "https://github.com/i2mint/enlace/commit/d44bbaa9a614c806a7072c31650699026dcd9ff4",
+    "commit_url": "https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/enlace",
-    "sha": "d44bbaa9a614c806a7072c31650699026dcd9ff4",
+    "sha": "f5ddee99455d570da83584d1274c06e9881cb583",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48117686746",
-    "run_url": "https://github.com/i2mint/enlace/actions/runs/48117686746",
+    "run_id": "48320703230",
+    "run_url": "https://github.com/i2mint/enlace/actions/runs/48320703230",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 28,
-    "objects_documented": 386
+    "objects_documented": 388
   },
   "pypi": {
     "checked": true,
-    "latest": "0.1.93",
+    "latest": "0.1.94",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout d44bbaa9a614c806a7072c31650699026dcd9ff4\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/enlace && cd enlace\ngit checkout f5ddee99455d570da83584d1274c06e9881cb583\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

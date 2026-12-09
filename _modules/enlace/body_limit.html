@@ -274,13 +274,15 @@
 <span class="sd">endpoint of every composed app is a memory lever for an anonymous caller. enlace</span>
 <span class="sd">puts one cap in front of all of them::</span>
 
-<span class="sd">    # platform.toml: the platform-wide default (1 MiB; 0 turns the cap off)</span>
+<span class="sd">    # platform.toml: the platform-wide default (100 MiB; 0 turns the cap off)</span>
 <span class="sd">    [platform]</span>
-<span class="sd">    max_body_bytes = 1_048_576</span>
+<span class="sd">    max_body_bytes = 104_857_600</span>
 
 <span class="sd">    # app.toml of an app that takes uploads: a larger cap, for its paths only</span>
 <span class="sd">    [http]</span>
-<span class="sd">    max_body_bytes = 50_000_000      # 0: no cap for this app</span>
+<span class="sd">    max_body_bytes = 2_000_000_000   # 0: no cap for this app</span>
+<span class="sd">    # or a tighter one for an app that only takes small JSON:</span>
+<span class="sd">    # max_body_bytes = 1_048_576</span>
 
 <span class="sd">**How it refuses.** A request whose ``Content-Length`` is over the cap gets ``413``</span>
 <span class="sd">before the app is called, so not a byte of the body is read (with ``Expect:</span>
@@ -288,7 +290,23 @@
 <span class="sd">is counted as the app reads it; at the chunk that crosses the cap the read fails,</span>
 <span class="sd">the app is abandoned, and the client gets ``413`` unless the app had already</span>
 <span class="sd">started its response, in which case the connection is cut. The cap is the most</span>
-<span class="sd">the app can be made to read, never a buffer: nothing is held here.</span>
+<span class="sd">the app can be made to read, never a buffer: nothing is held here. Every refusal</span>
+<span class="sd">is logged at WARNING with the method, the path, the mount that set the cap, the</span>
+<span class="sd">size and the cap, and the ``413`` body says the same in words (``detail``) and in</span>
+<span class="sd">numbers (``size_bytes``, ``limit_bytes``).</span>
+
+<span class="sd">**What a browser sees.** The ``413`` goes out before the body is read, with</span>
+<span class="sd">``Connection: close``, so a browser still sending the body usually reports a</span>
+<span class="sd">network error (``TypeError: Load failed`` in Safari, ``Failed to fetch`` in</span>
+<span class="sd">Chrome) and the page never sees the status or the detail. A front end that</span>
+<span class="sd">uploads should compare the file's size with its app's cap before sending, and</span>
+<span class="sd">say "file too large (N MB, limit M MB)" itself.</span>
+
+<span class="sd">**Why the default is generous.** An app must not have to change to keep working</span>
+<span class="sd">under enlace, and apps take audio, video, images and PDFs. A 1 MiB default</span>
+<span class="sd">(0.1.94) refused every upload on a platform whose apps declared no cap, so the</span>
+<span class="sd">default is 100 MiB: a bound on what an anonymous caller can make an app read,</span>
+<span class="sd">not a size policy. An app that only takes small JSON can declare less.</span>
 
 <span class="sd">**Which cap.** A request belongs to the app with the longest mount covering it (its</span>
 <span class="sd">API at ``route_prefix`` and its page at ``/{name}``), matched by whole segments as</span>
@@ -314,9 +332,21 @@
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
-<span class="c1">#: The platform default when ``[platform] max_body_bytes`` is not set: 1 MiB, ample</span>
-<span class="c1">#: for JSON and form posts. Upload apps raise it in their own ``app.toml``.</span>
-<span class="n">DEFAULT_MAX_BODY_BYTES</span> <span class="o">=</span> <span class="mi">1_048_576</span>
+<span class="c1">#: The platform default when ``[platform] max_body_bytes`` is not set: 100 MiB,</span>
+<span class="c1">#: enough for the audio, images, PDFs and short videos apps take without declaring</span>
+<span class="c1">#: anything. An app taking more raises it in its ``app.toml``; one taking only</span>
+<span class="c1">#: small JSON may lower it.</span>
+<span class="n">DEFAULT_MAX_BODY_BYTES</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mb</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*n* bytes in megabytes, for people.</span>
+
+<span class="sd">    &gt;&gt;&gt; _mb(2_621_440), _mb(1_048_576), _mb(104_857_600)</span>
+<span class="sd">    ('2.6 MB', '1.0 MB', '105 MB')</span>
+<span class="sd">    """</span>
+    <span class="n">mb</span> <span class="o">=</span> <span class="n">n</span> <span class="o">/</span> <span class="mi">1_000_000</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mb</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> MB"</span> <span class="k">if</span> <span class="n">mb</span> <span class="o">&lt;</span> <span class="mi">100</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mb</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> MB"</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_BodyTooLarge</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
@@ -344,11 +374,45 @@
     <span class="k">return</span> <span class="kc">None</span>
 
 
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Answer ``413`` naming the cap, closing the connection (the body is unread)."""</span>
-    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
-        <span class="p">{</span><span class="s2">"detail"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Request body too large: at most </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> bytes are accepted."</span><span class="p">}</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
+<div class="viewcode-block" id="too_large_detail">
+<a class="viewcode-back" href="../../_autosummary/enlace.body_limit.html#enlace.body_limit.too_large_detail">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">too_large_detail</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``413`` body: a sentence for people and the numbers for a client.</span>
+
+<span class="sd">    *size* is the declared length, or ``None`` for a streamed body (whose size is</span>
+<span class="sd">    unknown: it was cut at the cap).</span>
+
+<span class="sd">    &gt;&gt;&gt; too_large_detail(size=2_621_440, limit=1_048_576)["detail"]</span>
+<span class="sd">    'File too large: 2.6 MB sent, the limit here is 1.0 MB (1048576 bytes).'</span>
+<span class="sd">    &gt;&gt;&gt; too_large_detail(size=None, limit=1_048_576)["size_bytes"] is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">sent</span> <span class="o">=</span> <span class="s2">"more than the limit"</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_mb</span><span class="p">(</span><span class="n">size</span><span class="p">)</span><span class="si">}</span><span class="s2"> sent"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"detail"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"File too large: </span><span class="si">{</span><span class="n">sent</span><span class="si">}</span><span class="s2">, the limit here is </span><span class="si">{</span><span class="n">_mb</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> bytes)."</span>
+        <span class="p">),</span>
+        <span class="s2">"size_bytes"</span><span class="p">:</span> <span class="n">size</span><span class="p">,</span>
+        <span class="s2">"limit_bytes"</span><span class="p">:</span> <span class="n">limit</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_log_refusal</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">mount</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""One WARNING line per refusal: the app never sees it, so this is the trace."""</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+        <span class="s2">"413 body too large: </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> (cap of </span><span class="si">%s</span><span class="s2">) </span><span class="si">%s</span><span class="s2"> &gt; </span><span class="si">%d</span><span class="s2"> bytes"</span><span class="p">,</span>
+        <span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"method"</span><span class="p">,</span> <span class="s2">"?"</span><span class="p">),</span>
+        <span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+        <span class="n">mount</span> <span class="ow">or</span> <span class="s2">"the platform"</span><span class="p">,</span>
+        <span class="s2">"chunked body"</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"Content-Length </span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">limit</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Answer ``413`` naming the size and the cap, closing the connection."""</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">too_large_detail</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">size</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">))</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
     <span class="k">await</span> <span class="n">send</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"http.response.start"</span><span class="p">,</span>
@@ -402,25 +466,34 @@
         <span class="p">}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_mounts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">limits</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
+<div class="viewcode-block" id="BodyLimitMiddleware.mount_for">
+<a class="viewcode-back" href="../../_autosummary/enlace.body_limit.html#enlace.body_limit.BodyLimitMiddleware.mount_for">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mount_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The mount whose cap applies to *path*, ``""`` for the platform's."""</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mounts</span> <span class="k">if</span> <span class="n">path_under</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">path</span><span class="p">)),</span> <span class="s2">""</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="BodyLimitMiddleware.limit_for">
 <a class="viewcode-back" href="../../_autosummary/enlace.body_limit.html#enlace.body_limit.BodyLimitMiddleware.limit_for">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">limit_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The cap on a request to *path* (``0``: none)."""</span>
-        <span class="n">owner</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mounts</span> <span class="k">if</span> <span class="n">path_under</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">path</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">default</span> <span class="k">if</span> <span class="n">owner</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="n">owner</span><span class="p">]</span></div>
+        <span class="n">owner</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mount_for</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="n">owner</span><span class="p">]</span> <span class="k">if</span> <span class="n">owner</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">default</span></div>
 
 
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">:</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">limit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">limit_for</span><span class="p">(</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"http"</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"http"</span><span class="p">:</span>
+            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="n">mount</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mount_for</span><span class="p">(</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">limits</span><span class="p">[</span><span class="n">mount</span><span class="p">]</span> <span class="k">if</span> <span class="n">mount</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">default</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">limit</span><span class="p">:</span>
             <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
             <span class="k">return</span>
         <span class="n">declared</span> <span class="o">=</span> <span class="n">_declared_length</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">declared</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">declared</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-                <span class="s2">"413 for </span><span class="si">%s</span><span class="s2">: Content-Length </span><span class="si">%d</span><span class="s2"> &gt; </span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span> <span class="n">declared</span><span class="p">,</span> <span class="n">limit</span>
-            <span class="p">)</span>
-            <span class="k">await</span> <span class="n">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+            <span class="n">_log_refusal</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">mount</span><span class="o">=</span><span class="n">mount</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">declared</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+            <span class="k">await</span> <span class="n">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">declared</span><span class="p">)</span>
             <span class="k">return</span>
 
         <span class="n">received</span> <span class="o">=</span> <span class="mi">0</span>
@@ -452,9 +525,10 @@
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">exceeded</span> <span class="ow">or</span> <span class="n">started</span><span class="p">:</span>
                 <span class="k">raise</span>
+        <span class="k">if</span> <span class="n">exceeded</span><span class="p">:</span>
+            <span class="n">_log_refusal</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">mount</span><span class="o">=</span><span class="n">mount</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">exceeded</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">started</span><span class="p">:</span>
-            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"413 for </span><span class="si">%s</span><span class="s2">: streamed body &gt; </span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span> <span class="n">scope</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span> <span class="n">limit</span><span class="p">)</span>
-            <span class="k">await</span> <span class="n">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+            <span class="k">await</span> <span class="n">_send_too_large</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">exceeded</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">_BodyTooLarge</span><span class="p">(</span>
                 <span class="n">limit</span>
@@ -527,7 +601,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=394fd029"></script>
+</div><script src="../../_static/documentation_options.js?v=d16c9199"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

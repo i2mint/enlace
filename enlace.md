@@ -1,4 +1,4 @@
-> built 2026-12-08 17:25 UTC from d44bbaa (main) · enlace 0.1.93. Details: build_info.json
+> built 2026-12-09 14:12 UTC from f5ddee9 (main) · enlace 0.1.94. Details: build_info.json
 
 # index.html.md
 
@@ -428,14 +428,14 @@ The client-address and limiter pieces (`client_address`, `bucket_key`, `TokenBuc
 
 ### Request-body cap
 
-Every request body is capped at 1 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. An app that takes uploads raises its own cap in `app.toml`, and the platform’s default is set in `platform.toml` (`0` means no cap, in either):
+Every request body is capped at 100 MiB by default, so no public write endpoint of any app can be made to read an arbitrary amount into the gateway, while the audio, images, PDFs and short videos apps take still go through with nothing declared. A body over the cap gets `413` before the app reads it: at once when its `Content-Length` says so, else at the chunk that crosses the cap. Each refusal is logged at WARNING (method, path, the mount that set the cap, size, cap), and the `413` body carries `detail` (“File too large: 2.6 MB sent, the limit here is 1.0 MB …”), `size_bytes` and `limit_bytes`. A browser still sending the body usually sees only a network error (“Load failed”), so a front end that uploads should check the file size against its cap before sending. An app that takes larger files raises its own cap in `app.toml`, one that takes only small JSON may lower it, and the platform’s default is set in `platform.toml` (`0` means no cap, in either):
 
 ```toml
 [http]                      # app.toml
-max_body_bytes = 50_000_000
+max_body_bytes = 2_000_000_000
 
 [platform]                  # platform.toml
-max_body_bytes = 1_048_576
+max_body_bytes = 104_857_600
 ```
 
 An app’s cap covers its API and its page; paths no app owns (such as `/auth/*`) get the platform’s. The middleware is `enlace.body_limit.BodyLimitMiddleware`, pure ASGI, and it buffers nothing.
@@ -1720,7 +1720,7 @@ Meta-conventions controlling how apps are discovered.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
+### *class* enlace.base.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=104857600, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -1820,13 +1820,15 @@ endpoint of every composed app is a memory lever for an anonymous caller. enlace
 puts one cap in front of all of them:
 
 ```default
-# platform.toml: the platform-wide default (1 MiB; 0 turns the cap off)
+# platform.toml: the platform-wide default (100 MiB; 0 turns the cap off)
 [platform]
-max_body_bytes = 1_048_576
+max_body_bytes = 104_857_600
 
 # app.toml of an app that takes uploads: a larger cap, for its paths only
 [http]
-max_body_bytes = 50_000_000      # 0: no cap for this app
+max_body_bytes = 2_000_000_000   # 0: no cap for this app
+# or a tighter one for an app that only takes small JSON:
+# max_body_bytes = 1_048_576
 ```
 
 **How it refuses.** A request whose `Content-Length` is over the cap gets `413`
@@ -1835,7 +1837,23 @@ before the app is called, so not a byte of the body is read (with `Expect:
 is counted as the app reads it; at the chunk that crosses the cap the read fails,
 the app is abandoned, and the client gets `413` unless the app had already
 started its response, in which case the connection is cut. The cap is the most
-the app can be made to read, never a buffer: nothing is held here.
+the app can be made to read, never a buffer: nothing is held here. Every refusal
+is logged at WARNING with the method, the path, the mount that set the cap, the
+size and the cap, and the `413` body says the same in words (`detail`) and in
+numbers (`size_bytes`, `limit_bytes`).
+
+**What a browser sees.** The `413` goes out before the body is read, with
+`Connection: close`, so a browser still sending the body usually reports a
+network error (`TypeError: Load failed` in Safari, `Failed to fetch` in
+Chrome) and the page never sees the status or the detail. A front end that
+uploads should compare the file’s size with its app’s cap before sending, and
+say “file too large (N MB, limit M MB)” itself.
+
+**Why the default is generous.** An app must not have to change to keep working
+under enlace, and apps take audio, video, images and PDFs. A 1 MiB default
+(0.1.94) refused every upload on a platform whose apps declared no cap, so the
+default is 100 MiB: a bound on what an anonymous caller can make an app read,
+not a size policy. An app that only takes small JSON can declare less.
 
 **Which cap.** A request belongs to the app with the longest mount covering it (its
 API at `route_prefix` and its page at `/{name}`), matched by whole segments as
@@ -1850,14 +1868,15 @@ the `413`.
 
 ### Module Attributes
 
-| [`DEFAULT_MAX_BODY_BYTES`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.DEFAULT_MAX_BODY_BYTES)   | 1 MiB, ample for JSON and form posts.   |
-|---------------------------------------------------------------------------|-----------------------------------------|
+| [`DEFAULT_MAX_BODY_BYTES`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.DEFAULT_MAX_BODY_BYTES)   | 100 MiB, enough for the audio, images, PDFs and short videos apps take without declaring anything.   |
+|---------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 
 ### Functions
 
 | [`add_body_limit`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.add_body_limit)(parent, config)          | Install [`BodyLimitMiddleware`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.BodyLimitMiddleware) on *parent* unless no cap applies at all.   |
 |------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
 | [`body_limits_for_apps`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.body_limits_for_apps)(apps, \*, default) | Mount -> cap for every app: its `[http] max_body_bytes`, else *default*.                                                 |
+| [`too_large_detail`](_autosummary/enlace.body_limit.html.md#enlace.body_limit.too_large_detail)(\*, size, limit)       | The `413` body: a sentence for people and the numbers for a client.                                                      |
 
 ### Classes
 
@@ -1898,10 +1917,19 @@ The cap on a request to *path* (`0`: none).
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### enlace.body_limit.DEFAULT_MAX_BODY_BYTES *= 1048576*
+#### mount_for(path)
 
-1 MiB, ample
-for JSON and form posts. Upload apps raise it in their own `app.toml`.
+The mount whose cap applies to *path*, `""` for the platform’s.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### enlace.body_limit.DEFAULT_MAX_BODY_BYTES *= 104857600*
+
+100 MiB,
+enough for the audio, images, PDFs and short videos apps take without declaring
+anything. An app taking more raises it in its `app.toml`; one taking only
+small JSON may lower it.
 
 * **Type:**
   The platform default when `[platform] max_body_bytes` is not set
@@ -1924,6 +1952,23 @@ applies under `/{name}` only.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### enlace.body_limit.too_large_detail(, size, limit)
+
+The `413` body: a sentence for people and the numbers for a client.
+
+*size* is the declared length, or `None` for a streamed body (whose size is
+unknown: it was cut at the cap).
+
+```pycon
+>>> too_large_detail(size=2_621_440, limit=1_048_576)["detail"]
+'File too large: 2.6 MB sent, the limit here is 1.0 MB (1048576 bytes).'
+>>> too_large_detail(size=None, limit=1_048_576)["size_bytes"] is None
+True
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 
 # _autosummary/enlace.build.html.md
@@ -3551,7 +3596,7 @@ boot does.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=1048576, foreign_tables=<factory>)
+### *class* enlace.PlatformConfig(\*, apps_dir=None, apps_dirs=<factory>, app_dirs=<factory>, shared_assets_dir=None, manifest_dir=None, index_page=True, api_docs=False, landing_app=None, domain='localhost', cors_origins=<factory>, backend_port=8000, app_load_failure='stub', frontend_port=3000, process_port_start=9100, socket_dir=PosixPath('/tmp/enlace'), conventions=<factory>, apps=<factory>, auth=<factory>, stores=<factory>, app_meta=<factory>, analytics=<factory>, trusted_proxies=<factory>, trust_unix_socket=False, max_body_bytes=104857600, foreign_tables=<factory>)
 
 Bases: `BaseModel`
 
@@ -5927,7 +5972,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-08 17:25 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/d44bbaa9a614c806a7072c31650699026dcd9ff4"><code>d44bbaa</code></a> on branch <code>main</code>, for **enlace 0.1.93** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 14:12 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583"><code>f5ddee9</code></a> on branch <code>main</code>, for **enlace 0.1.94** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5936,7 +5981,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/d44bbaa9a614c806a7072c31650699026dcd9ff4"><code>d44bbaa9a614c806a7072c31650699026dcd9ff4</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583"><code>f5ddee99455d570da83584d1274c06e9881cb583</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5947,9 +5992,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/48117686746">48117686746</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/48320703230">48320703230</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d44bbaa9a614c806a7072c31650699026dcd9ff4</code> (in the history of the built commit) |
+| Event commit | <code>f5ddee99455d570da83584d1274c06e9881cb583</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -5974,13 +6019,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.93/">0.1.93</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.94/">0.1.94</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout d44bbaa9a614c806a7072c31650699026dcd9ff4
+git checkout f5ddee99455d570da83584d1274c06e9881cb583
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
