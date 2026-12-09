@@ -5,13 +5,15 @@ the process before any handler code runs, so without a cap every public write
 endpoint of every composed app is a memory lever for an anonymous caller. enlace
 puts one cap in front of all of them::
 
-    # platform.toml: the platform-wide default (1 MiB; 0 turns the cap off)
+    # platform.toml: the platform-wide default (100 MiB; 0 turns the cap off)
     [platform]
-    max_body_bytes = 1_048_576
+    max_body_bytes = 104_857_600
 
     # app.toml of an app that takes uploads: a larger cap, for its paths only
     [http]
-    max_body_bytes = 50_000_000      # 0: no cap for this app
+    max_body_bytes = 2_000_000_000   # 0: no cap for this app
+    # or a tighter one for an app that only takes small JSON:
+    # max_body_bytes = 1_048_576
 
 **How it refuses.** A request whose ``Content-Length`` is over the cap gets ``413``
 before the app is called, so not a byte of the body is read (with ``Expect:
@@ -19,7 +21,23 @@ before the app is called, so not a byte of the body is read (with ``Expect:
 is counted as the app reads it; at the chunk that crosses the cap the read fails,
 the app is abandoned, and the client gets ``413`` unless the app had already
 started its response, in which case the connection is cut. The cap is the most
-the app can be made to read, never a buffer: nothing is held here.
+the app can be made to read, never a buffer: nothing is held here. Every refusal
+is logged at WARNING with the method, the path, the mount that set the cap, the
+size and the cap, and the ``413`` body says the same in words (``detail``) and in
+numbers (``size_bytes``, ``limit_bytes``).
+
+**What a browser sees.** The ``413`` goes out before the body is read, with
+``Connection: close``, so a browser still sending the body usually reports a
+network error (``TypeError: Load failed`` in Safari, ``Failed to fetch`` in
+Chrome) and the page never sees the status or the detail. A front end that
+uploads should compare the file's size with its app's cap before sending, and
+say "file too large (N MB, limit M MB)" itself.
+
+**Why the default is generous.** An app must not have to change to keep working
+under enlace, and apps take audio, video, images and PDFs. A 1 MiB default
+(0.1.94) refused every upload on a platform whose apps declared no cap, so the
+default is 100 MiB: a bound on what an anonymous caller can make an app read,
+not a size policy. An app that only takes small JSON can declare less.
 
 **Which cap.** A request belongs to the app with the longest mount covering it (its
 API at ``route_prefix`` and its page at ``/{name}``), matched by whole segments as
@@ -45,9 +63,21 @@ from enlace.util import path_under
 
 logger = logging.getLogger(__name__)
 
-#: The platform default when ``[platform] max_body_bytes`` is not set: 1 MiB, ample
-#: for JSON and form posts. Upload apps raise it in their own ``app.toml``.
-DEFAULT_MAX_BODY_BYTES = 1_048_576
+#: The platform default when ``[platform] max_body_bytes`` is not set: 100 MiB,
+#: enough for the audio, images, PDFs and short videos apps take without declaring
+#: anything. An app taking more raises it in its ``app.toml``; one taking only
+#: small JSON may lower it.
+DEFAULT_MAX_BODY_BYTES = 100 * 1024 * 1024
+
+
+def _mb(n: int) -> str:
+    """*n* bytes in megabytes, for people.
+
+    >>> _mb(2_621_440), _mb(1_048_576), _mb(104_857_600)
+    ('2.6 MB', '1.0 MB', '105 MB')
+    """
+    mb = n / 1_000_000
+    return f"{mb:.1f} MB" if mb < 100 else f"{mb:.0f} MB"
 
 
 class _BodyTooLarge(Exception):
@@ -75,11 +105,42 @@ def _declared_length(scope: Scope) -> Optional[int]:
     return None
 
 
-async def _send_too_large(send: Send, limit: int) -> None:
-    """Answer ``413`` naming the cap, closing the connection (the body is unread)."""
-    body = json.dumps(
-        {"detail": f"Request body too large: at most {limit} bytes are accepted."}
-    ).encode()
+def too_large_detail(*, size: Optional[int], limit: int) -> dict:
+    """The ``413`` body: a sentence for people and the numbers for a client.
+
+    *size* is the declared length, or ``None`` for a streamed body (whose size is
+    unknown: it was cut at the cap).
+
+    >>> too_large_detail(size=2_621_440, limit=1_048_576)["detail"]
+    'File too large: 2.6 MB sent, the limit here is 1.0 MB (1048576 bytes).'
+    >>> too_large_detail(size=None, limit=1_048_576)["size_bytes"] is None
+    True
+    """
+    sent = "more than the limit" if size is None else f"{_mb(size)} sent"
+    return {
+        "detail": (
+            f"File too large: {sent}, the limit here is {_mb(limit)} ({limit} bytes)."
+        ),
+        "size_bytes": size,
+        "limit_bytes": limit,
+    }
+
+
+def _log_refusal(scope: Scope, *, mount: str, size: Optional[int], limit: int):
+    """One WARNING line per refusal: the app never sees it, so this is the trace."""
+    logger.warning(
+        "413 body too large: %s %s (cap of %s) %s > %d bytes",
+        scope.get("method", "?"),
+        scope.get("path", ""),
+        mount or "the platform",
+        "chunked body" if size is None else f"Content-Length {size}",
+        limit,
+    )
+
+
+async def _send_too_large(send: Send, limit: int, *, size: Optional[int]) -> None:
+    """Answer ``413`` naming the size and the cap, closing the connection."""
+    body = json.dumps(too_large_detail(size=size, limit=limit)).encode()
     await send(
         {
             "type": "http.response.start",
@@ -131,22 +192,28 @@ class BodyLimitMiddleware:
         }
         self._mounts = sorted(self.limits, key=len, reverse=True)
 
+    def mount_for(self, path: str) -> str:
+        """The mount whose cap applies to *path*, ``""`` for the platform's."""
+        return next((m for m in self._mounts if path_under(m, path)), "")
+
     def limit_for(self, path: str) -> int:
         """The cap on a request to *path* (``0``: none)."""
-        owner = next((m for m in self._mounts if path_under(m, path)), None)
-        return self.default if owner is None else self.limits[owner]
+        owner = self.mount_for(path)
+        return self.limits[owner] if owner else self.default
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        limit = self.limit_for(scope.get("path", "")) if scope["type"] == "http" else 0
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        mount = self.mount_for(scope.get("path", ""))
+        limit = self.limits[mount] if mount else self.default
         if not limit:
             await self.app(scope, receive, send)
             return
         declared = _declared_length(scope)
         if declared is not None and declared > limit:
-            logger.info(
-                "413 for %s: Content-Length %d > %d", scope["path"], declared, limit
-            )
-            await _send_too_large(send, limit)
+            _log_refusal(scope, mount=mount, size=declared, limit=limit)
+            await _send_too_large(send, limit, size=declared)
             return
 
         received = 0
@@ -178,9 +245,10 @@ class BodyLimitMiddleware:
         except Exception:
             if not exceeded or started:
                 raise
+        if exceeded:
+            _log_refusal(scope, mount=mount, size=None, limit=limit)
         if exceeded and not started:
-            logger.info("413 for %s: streamed body > %d", scope["path"], limit)
-            await _send_too_large(send, limit)
+            await _send_too_large(send, limit, size=None)
         elif exceeded:
             raise _BodyTooLarge(
                 limit
