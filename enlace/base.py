@@ -232,6 +232,39 @@ class AppHttpConfig(BaseModel):
             "``max_body_bytes``. ``0``: no cap. See enlace.body_limit."
         ),
     )
+    proxy_max_connections: Optional[int] = Field(
+        default=None,
+        ge=1,
+        strict=True,
+        description=(
+            "For a ``process`` or ``external`` app: upstream connections its proxy "
+            "may hold at once, per gateway worker (a streaming response holds one "
+            "while its client stays). Unset: enlace.proxy's "
+            "``DEFAULT_MAX_UPSTREAM_CONNECTIONS``."
+        ),
+    )
+    proxy_pool_timeout: Optional[float] = Field(
+        default=None,
+        gt=0,
+        strict=True,
+        description=(
+            "Seconds a request waits for a free upstream connection before the "
+            "proxy answers 503 with Retry-After. Unset: enlace.proxy's "
+            "``DEFAULT_POOL_TIMEOUT_S``."
+        ),
+    )
+
+    def proxy_pool(self) -> dict:
+        """The keyword arguments for ``make_proxy_app`` this table sets.
+
+        >>> AppHttpConfig(proxy_max_connections=8).proxy_pool()
+        {'max_connections': 8}
+        """
+        given = {
+            "max_connections": self.proxy_max_connections,
+            "pool_timeout": self.proxy_pool_timeout,
+        }
+        return {k: v for k, v in given.items() if v is not None}
 
 
 class AppConfig(BaseModel):
