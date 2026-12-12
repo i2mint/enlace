@@ -21,12 +21,16 @@ thing. So the platform's GET routes must be safe to navigate to on their own
 boundary.
 """
 
+import asyncio
+import logging
 import re
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Optional, Union
 from urllib.parse import quote, unquote, urlsplit
 
 from enlace.util import path_under
+
+logger = logging.getLogger(__name__)
 
 #: Cookies the platform itself sets on its own origin -- enlace_auth's defaults
 #: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the
@@ -320,8 +324,28 @@ def _cross_site_write(scope, headers: Mapping[str, str]) -> bool:
 # upstream so a stuck app can't tie up the gateway indefinitely.
 _DEFAULT_TIMEOUT_S = 60.0
 
+#: Upstream connections one proxy (one app, in one gateway worker) may hold at
+#: once. A streaming response (SSE, streamable-HTTP MCP) holds one for as long as
+#: its client stays; a request beyond the limit waits ``pool_timeout`` for a free
+#: one, then gets ``503`` (enlace#159). Per app: ``[http] proxy_max_connections``.
+DEFAULT_MAX_UPSTREAM_CONNECTIONS = 100
+#: Idle upstream connections kept open for reuse, and for how long (seconds).
+DEFAULT_MAX_KEEPALIVE_CONNECTIONS = 20
+DEFAULT_KEEPALIVE_EXPIRY_S = 5.0
+#: Seconds a request waits for a free upstream connection before ``503``. Short,
+#: so a full pool answers at once rather than hanging every caller for the
+#: request timeout. Per app: ``[http] proxy_pool_timeout``.
+DEFAULT_POOL_TIMEOUT_S = 5.0
+#: ``Retry-After`` (seconds) on the ``503`` a full pool answers.
+_POOL_FULL_RETRY_AFTER_S = 1
+#: A full pool is logged at most once per this many seconds per proxy, with the
+#: count of requests it refused since, so retrying clients cannot flood the log.
+_POOL_FULL_LOG_INTERVAL_S = 10.0
 
-def _request_timeout(accept: str, base: float) -> Optional[dict]:
+
+def _request_timeout(
+    accept: str, base: float, *, pool: Optional[float] = None
+) -> Optional[dict]:
     """Per-request httpx timeout override (for ``request.extensions['timeout']``).
 
     Long-lived streams must **not** be killed by the read timeout: a
@@ -333,11 +357,30 @@ def _request_timeout(accept: str, base: float) -> Optional[dict]:
     ``None`` here — they use the client's default bounded timeout.
 
     Returns a timeout dict in httpx's ``request.extensions['timeout']`` shape,
-    or ``None`` to leave the client default in place.
+    or ``None`` to leave the client default in place. *pool* is the wait for a
+    free upstream connection (default: *base*).
     """
-    if accept.lower().startswith("text/event-stream"):
-        return {"connect": base, "read": None, "write": base, "pool": base}
+    if _accepts_event_stream(accept):
+        pool = base if pool is None else pool
+        return {"connect": base, "read": None, "write": base, "pool": pool}
     return None
+
+
+def _accepts_event_stream(accept: str) -> bool:
+    """Whether an ``Accept`` header lists ``text/event-stream`` anywhere.
+
+    Streamable-HTTP MCP clients POST with ``application/json, text/event-stream``
+    and may get an event stream back.
+
+    >>> _accepts_event_stream("application/json, Text/Event-Stream; q=0.9")
+    True
+    >>> _accepts_event_stream("application/json")
+    False
+    """
+    return any(
+        part.split(";", 1)[0].strip().lower() == "text/event-stream"
+        for part in accept.split(",")
+    )
 
 
 class _PlatformDefault:
@@ -438,6 +481,10 @@ def make_proxy_app(
     refuse_cross_site_writes: bool = False,
     sandbox_html: bool = False,
     platform=None,
+    max_connections: Optional[int] = None,
+    max_keepalive_connections: Optional[int] = None,
+    keepalive_expiry: Optional[float] = None,
+    pool_timeout: Optional[float] = None,
 ):
     """Create an ASGI app that proxies requests to *upstream*.
 
@@ -494,6 +541,18 @@ def make_proxy_app(
             /``DELETE`` that the browser marks as coming from another site
             (``Sec-Fetch-Site``, else ``Origin`` against ``Host``).
             Requests with neither header (non-browser callers) pass.
+        max_connections / max_keepalive_connections / keepalive_expiry: the
+            upstream connection pool (per proxy, so per app and gateway worker).
+            ``None``: :data:`DEFAULT_MAX_UPSTREAM_CONNECTIONS`,
+            :data:`DEFAULT_MAX_KEEPALIVE_CONNECTIONS` (at most *max_connections*),
+            :data:`DEFAULT_KEEPALIVE_EXPIRY_S`.
+        pool_timeout: seconds a request waits for a free upstream connection
+            before it is answered ``503`` with ``Retry-After`` (and a WARNING is
+            logged). ``None``: :data:`DEFAULT_POOL_TIMEOUT_S`.
+
+    A streamed response is relayed only while its client is connected: when the
+    client goes away, the upstream request is cancelled and its connection freed,
+    so abandoned event streams cannot fill the pool (enlace#159).
 
     Returns:
         An ASGI callable.
@@ -534,6 +593,10 @@ def make_proxy_app(
         routes=routes,
         refuse_cross_site_writes=refuse_cross_site_writes,
         sandbox_html=sandbox_html,
+        max_connections=max_connections,
+        max_keepalive_connections=max_keepalive_connections,
+        keepalive_expiry=keepalive_expiry,
+        pool_timeout=pool_timeout,
     )
 
 
@@ -541,8 +604,12 @@ class _HttpxProxy:
     """Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``.
 
     The request body is streamed to the upstream as it arrives, so a slow upload holds
-    one upstream connection (httpx's default pool: 100) for as long as the client takes
-    to send it, and the body cap (``enlace.body_limit``) fires mid-stream.
+    one upstream connection (of ``max_connections``) for as long as the client takes
+    to send it, and the body cap (``enlace.body_limit``) fires mid-stream. Once the
+    body is in, the proxy watches for the client's ``http.disconnect`` and cancels the
+    upstream exchange when it comes: ASGI servers drop a ``send`` to a gone client
+    without an error, so without the watch an idle event stream would hold its
+    upstream connection forever.
     """
 
     def __init__(
@@ -559,8 +626,35 @@ class _HttpxProxy:
         routes: Optional[Iterable[str]] = None,
         refuse_cross_site_writes: bool = False,
         sandbox_html: bool = False,
+        max_connections: Optional[int] = None,
+        max_keepalive_connections: Optional[int] = None,
+        keepalive_expiry: Optional[float] = None,
+        pool_timeout: Optional[float] = None,
     ):
         self._sandbox_html = sandbox_html
+        self.max_connections = (
+            DEFAULT_MAX_UPSTREAM_CONNECTIONS
+            if max_connections is None
+            else max_connections
+        )
+        if self.max_connections < 1:
+            raise ValueError(f"max_connections must be >= 1, not {max_connections}")
+        self.max_keepalive_connections = min(
+            self.max_connections,
+            DEFAULT_MAX_KEEPALIVE_CONNECTIONS
+            if max_keepalive_connections is None
+            else max_keepalive_connections,
+        )
+        self.keepalive_expiry = (
+            DEFAULT_KEEPALIVE_EXPIRY_S if keepalive_expiry is None else keepalive_expiry
+        )
+        self.pool_timeout = (
+            DEFAULT_POOL_TIMEOUT_S if pool_timeout is None else pool_timeout
+        )
+        if self.pool_timeout <= 0:
+            raise ValueError(f"pool_timeout must be > 0, not {pool_timeout}")
+        self._pool_full_refused = 0
+        self._pool_full_logged_at = float("-inf")
         if isinstance(routes, str):
             raise TypeError("routes must be an iterable of prefixes, not one string")
         self._routes = (
@@ -601,7 +695,12 @@ class _HttpxProxy:
                 ) from None
             self._client = httpx.AsyncClient(
                 base_url=self.upstream,
-                timeout=self.timeout,
+                timeout=httpx.Timeout(self.timeout, pool=self.pool_timeout),
+                limits=httpx.Limits(
+                    max_connections=self.max_connections,
+                    max_keepalive_connections=self.max_keepalive_connections,
+                    keepalive_expiry=self.keepalive_expiry,
+                ),
                 follow_redirects=False,
             )
         return self._client
@@ -649,11 +748,14 @@ class _HttpxProxy:
         # gateway never holds (or re-copies) the whole of it, and the body cap
         # (enlace.body_limit) fires while the upstream is already receiving.
         body_failure: list = []
+        body_done = asyncio.Event()  # the disconnect watch may call receive() after it
         first = await _receive_first(receive, body_failure)
         has_body = bool(first.get("body")) or first.get("more_body", False)
-        content = (
-            _stream_request_body(first, receive, body_failure) if has_body else b""
-        )
+        if has_body:
+            content = _stream_request_body(first, receive, body_failure, done=body_done)
+        else:
+            content = b""
+            body_done.set()
 
         # Forward headers (skip hop-by-hop)
         headers = {}
@@ -690,9 +792,39 @@ class _HttpxProxy:
         # SSE / streaming upstreams must not be cut off by the read timeout —
         # see _request_timeout. Override per-request so an idle event stream
         # stays open instead of dropping every `self.timeout` seconds.
-        timeout_override = _request_timeout(headers.get("accept", ""), self.timeout)
+        timeout_override = _request_timeout(
+            headers.get("accept", ""), self.timeout, pool=self.pool_timeout
+        )
         if timeout_override is not None:
             request.extensions["timeout"] = timeout_override
+
+        await _until_disconnect(
+            self._exchange(client, request, content, body_failure, send),
+            receive,
+            body_done,
+        )
+
+    def _log_pool_full(self, request) -> None:
+        """WARNING for a request refused on a full pool, throttled per proxy."""
+        self._pool_full_refused += 1
+        now = asyncio.get_running_loop().time()
+        if now - self._pool_full_logged_at < _POOL_FULL_LOG_INTERVAL_S:
+            return
+        logger.warning(
+            "proxy to %s: all %d upstream connections busy for %.1fs; answered 503 "
+            "to %d request(s) since the last report, latest %s %s",
+            self.upstream,
+            self.max_connections,
+            self.pool_timeout,
+            self._pool_full_refused,
+            request.method,
+            request.url.path,
+        )
+        self._pool_full_logged_at, self._pool_full_refused = now, 0
+
+    async def _exchange(self, client, request, content, body_failure, send):
+        """Send *request* upstream and relay its response to *send*."""
+        import httpx
 
         try:
             try:
@@ -700,11 +832,20 @@ class _HttpxProxy:
             finally:
                 if hasattr(content, "aclose"):
                     await content.aclose()
-        except Exception:
+        except Exception as error:
             if body_failure:
                 # `receive` failed (the body cap, a disconnect): that is the answer,
                 # not "the upstream is unavailable".
                 raise body_failure[0] from None
+            if isinstance(error, httpx.PoolTimeout):
+                self._log_pool_full(request)
+                await _send_error(
+                    send,
+                    503,
+                    b"Service Unavailable: upstream busy, retry shortly",
+                    headers=[(b"retry-after", str(_POOL_FULL_RETRY_AFTER_S).encode())],
+                )
+                return
             await _send_error(send, 502, b"Bad Gateway: upstream unavailable")
             return
 
@@ -766,6 +907,43 @@ class ClientDisconnected(Exception):
     """The client went away before it finished sending its request body."""
 
 
+async def _wait_for_disconnect(receive, ready: asyncio.Event) -> bool:
+    """Wait, once *ready* is set, for the client's ``http.disconnect``.
+
+    True when it came. False when ``receive`` failed or answered anything else:
+    after the body a server has nothing else to send, so a ``receive`` that does
+    (a middleware replaying a cached body, say) cannot tell, and looping on it
+    would spin without yielding. The caller then lets the exchange run its course.
+    """
+    await ready.wait()
+    try:
+        message = await receive()
+    except Exception:  # noqa: BLE001 -- a server or test harness that can't tell
+        return False
+    return message.get("type") == "http.disconnect"
+
+
+async def _until_disconnect(work, receive, ready: asyncio.Event) -> None:
+    """Run the coroutine *work*, cancelling it if the client disconnects first.
+
+    The watch starts once *ready* is set (the request body has been read), since
+    only one reader may call ``receive``. An exception from *work* propagates as is.
+    """
+    task = asyncio.ensure_future(work)
+    watcher = asyncio.ensure_future(_wait_for_disconnect(receive, ready))
+    try:
+        await asyncio.wait({task, watcher}, return_when=asyncio.FIRST_COMPLETED)
+        if not task.done() and not watcher.result():
+            await asyncio.wait({task})  # no way to watch: let the exchange finish
+    finally:
+        for pending in (task, watcher):
+            if not pending.done():
+                pending.cancel()
+        await asyncio.gather(task, watcher, return_exceptions=True)
+    if not task.cancelled():
+        task.result()  # re-raise the exchange's own exception, if any
+
+
 async def _receive_first(receive, failure: list) -> dict:
     """The first ``receive()`` message; a failure is recorded and re-raised."""
     try:
@@ -775,14 +953,28 @@ async def _receive_first(receive, failure: list) -> dict:
         raise
 
 
-async def _stream_request_body(first: dict, receive, failure: list):
+async def _stream_request_body(
+    first: dict, receive, failure: list, *, done: Optional[asyncio.Event] = None
+):
     """Yield the request body chunk by chunk, starting from the already-read ``first``.
 
     An exception from ``receive`` (``enlace.body_limit``'s cap, say) is recorded in
     ``failure`` and re-raised, so the caller can tell it from an upstream error. A
     client that disconnects mid-body raises :class:`ClientDisconnected`, so the
-    upstream sees a broken request, never a short one that looks complete.
+    upstream sees a broken request, never a short one that looks complete. *done* is
+    set once the stream ends, however it ends: nothing reads ``receive`` here after
+    that, so the disconnect watch may (enlace#159).
     """
+    try:
+        async for chunk in _body_chunks(first, receive, failure):
+            yield chunk
+    finally:
+        if done is not None:
+            done.set()
+
+
+async def _body_chunks(first: dict, receive, failure: list):
+    """The chunks of :func:`_stream_request_body`, without its *done* signal."""
     message = first
     while True:
         if message.get("type") == "http.disconnect":
@@ -824,13 +1016,13 @@ def _first_values(raw_headers) -> dict[str, str]:
     return out
 
 
-async def _send_error(send, status: int, body: bytes) -> None:
+async def _send_error(send, status: int, body: bytes, *, headers=()) -> None:
     """Send a simple error response."""
     await send(
         {
             "type": "http.response.start",
             "status": status,
-            "headers": [(b"content-type", b"text/plain")],
+            "headers": [(b"content-type", b"text/plain"), *headers],
         }
     )
     await send(

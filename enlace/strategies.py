@@ -334,6 +334,7 @@ class ProcessStrategy(BackendStrategy):
             upstream=f"http://127.0.0.1:{app.port}",
             strip_prefix=app.route_prefix,
             sandbox_html=app.sandbox_html,
+            **app.http.proxy_pool(),
             **platform_proxy_filters(
                 platform, forward_credentials=app.forward_platform_credentials
             ),
@@ -390,6 +391,7 @@ class ExternalStrategy(BackendStrategy):
             upstream=app.upstream_url,
             strip_prefix=app.route_prefix,
             sandbox_html=app.sandbox_html,
+            **app.http.proxy_pool(),
             **platform_proxy_filters(platform),
         )
 
