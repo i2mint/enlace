@@ -231,3 +231,61 @@ def test_app_toml_http_table_reaches_the_proxy(tmp_path):
     assert (proxy.max_connections, proxy.pool_timeout) == (7, 2.5)
     with pytest.raises(ValueError):  # pydantic's ValidationError is one
         AppHttpConfig(proxy_max_connections="7")  # strict: a string is no count
+
+
+def test_a_receive_that_replays_the_body_does_not_freeze_the_worker():
+    """A middleware replaying a cached body never says http.disconnect: the watch
+    must give up, not spin (a spin blocks the event loop, so check from a thread)."""
+    import threading
+
+    outcome: list = []
+
+    async def scenario():
+        async with _Upstream() as upstream:
+            proxy = make_proxy_app(upstream=f"http://127.0.0.1:{upstream.port}")
+            sent: list = []
+
+            async def replaying_receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                sent.append(message)
+
+            scope = {
+                "type": "http",
+                "method": "GET",
+                "path": "/ping",
+                "raw_path": b"/ping",
+                "query_string": b"",
+                "headers": [],
+            }
+            await asyncio.wait_for(proxy(scope, replaying_receive, send), 3)
+            outcome.append(sent[0]["status"])
+
+    thread = threading.Thread(target=lambda: _run(scenario()), daemon=True)
+    thread.start()
+    thread.join(5)
+    assert not thread.is_alive(), "the disconnect watch spun on a replaying receive"
+    assert outcome == [200]
+
+
+def test_a_full_pool_is_logged_once_per_interval_not_per_request(caplog):
+    async def scenario():
+        async with _Upstream() as upstream:
+            proxy = make_proxy_app(
+                upstream=f"http://127.0.0.1:{upstream.port}",
+                max_connections=1,
+                pool_timeout=0.1,
+            )
+            live = _Client(proxy, "/sse")
+            await asyncio.wait_for(live.first_chunk.wait(), 3)
+            for _ in range(3):
+                busy = _Client(proxy, "/ping", accept="*/*")
+                await asyncio.wait_for(busy.task, 3)
+                assert busy.status == 503
+            live.gone.set()
+            await asyncio.wait_for(live.task, 3)
+
+    with caplog.at_level("WARNING", logger="enlace.proxy"):
+        _run(scenario())
+    assert len([r for r in caplog.records if "busy" in r.getMessage()]) == 1

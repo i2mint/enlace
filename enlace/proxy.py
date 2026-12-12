@@ -338,6 +338,9 @@ DEFAULT_KEEPALIVE_EXPIRY_S = 5.0
 DEFAULT_POOL_TIMEOUT_S = 5.0
 #: ``Retry-After`` (seconds) on the ``503`` a full pool answers.
 _POOL_FULL_RETRY_AFTER_S = 1
+#: A full pool is logged at most once per this many seconds per proxy, with the
+#: count of requests it refused since, so retrying clients cannot flood the log.
+_POOL_FULL_LOG_INTERVAL_S = 10.0
 
 
 def _request_timeout(
@@ -357,10 +360,27 @@ def _request_timeout(
     or ``None`` to leave the client default in place. *pool* is the wait for a
     free upstream connection (default: *base*).
     """
-    if accept.lower().startswith("text/event-stream"):
+    if _accepts_event_stream(accept):
         pool = base if pool is None else pool
         return {"connect": base, "read": None, "write": base, "pool": pool}
     return None
+
+
+def _accepts_event_stream(accept: str) -> bool:
+    """Whether an ``Accept`` header lists ``text/event-stream`` anywhere.
+
+    Streamable-HTTP MCP clients POST with ``application/json, text/event-stream``
+    and may get an event stream back.
+
+    >>> _accepts_event_stream("application/json, Text/Event-Stream; q=0.9")
+    True
+    >>> _accepts_event_stream("application/json")
+    False
+    """
+    return any(
+        part.split(";", 1)[0].strip().lower() == "text/event-stream"
+        for part in accept.split(",")
+    )
 
 
 class _PlatformDefault:
@@ -633,6 +653,8 @@ class _HttpxProxy:
         )
         if self.pool_timeout <= 0:
             raise ValueError(f"pool_timeout must be > 0, not {pool_timeout}")
+        self._pool_full_refused = 0
+        self._pool_full_logged_at = float("-inf")
         if isinstance(routes, str):
             raise TypeError("routes must be an iterable of prefixes, not one string")
         self._routes = (
@@ -782,6 +804,24 @@ class _HttpxProxy:
             body_done,
         )
 
+    def _log_pool_full(self, request) -> None:
+        """WARNING for a request refused on a full pool, throttled per proxy."""
+        self._pool_full_refused += 1
+        now = asyncio.get_running_loop().time()
+        if now - self._pool_full_logged_at < _POOL_FULL_LOG_INTERVAL_S:
+            return
+        logger.warning(
+            "proxy to %s: all %d upstream connections busy for %.1fs; answered 503 "
+            "to %d request(s) since the last report, latest %s %s",
+            self.upstream,
+            self.max_connections,
+            self.pool_timeout,
+            self._pool_full_refused,
+            request.method,
+            request.url.path,
+        )
+        self._pool_full_logged_at, self._pool_full_refused = now, 0
+
     async def _exchange(self, client, request, content, body_failure, send):
         """Send *request* upstream and relay its response to *send*."""
         import httpx
@@ -798,15 +838,7 @@ class _HttpxProxy:
                 # not "the upstream is unavailable".
                 raise body_failure[0] from None
             if isinstance(error, httpx.PoolTimeout):
-                logger.warning(
-                    "proxy to %s: all %d upstream connections busy for %.1fs; "
-                    "answered 503 to %s %s",
-                    self.upstream,
-                    self.max_connections,
-                    self.pool_timeout,
-                    request.method,
-                    request.url.path,
-                )
+                self._log_pool_full(request)
                 await _send_error(
                     send,
                     503,
@@ -878,16 +910,17 @@ class ClientDisconnected(Exception):
 async def _wait_for_disconnect(receive, ready: asyncio.Event) -> bool:
     """Wait, once *ready* is set, for the client's ``http.disconnect``.
 
-    True when it came; False when ``receive`` failed, so the caller cannot know
-    and must let the exchange run its course.
+    True when it came. False when ``receive`` failed or answered anything else:
+    after the body a server has nothing else to send, so a ``receive`` that does
+    (a middleware replaying a cached body, say) cannot tell, and looping on it
+    would spin without yielding. The caller then lets the exchange run its course.
     """
     await ready.wait()
     try:
-        while (await receive()).get("type") != "http.disconnect":
-            pass
+        message = await receive()
     except Exception:  # noqa: BLE001 -- a server or test harness that can't tell
         return False
-    return True
+    return message.get("type") == "http.disconnect"
 
 
 async def _until_disconnect(work, receive, ready: asyncio.Event) -> None:
@@ -929,8 +962,19 @@ async def _stream_request_body(
     ``failure`` and re-raised, so the caller can tell it from an upstream error. A
     client that disconnects mid-body raises :class:`ClientDisconnected`, so the
     upstream sees a broken request, never a short one that looks complete. *done* is
-    set once the whole body has been read.
+    set once the stream ends, however it ends: nothing reads ``receive`` here after
+    that, so the disconnect watch may (enlace#159).
     """
+    try:
+        async for chunk in _body_chunks(first, receive, failure):
+            yield chunk
+    finally:
+        if done is not None:
+            done.set()
+
+
+async def _body_chunks(first: dict, receive, failure: list):
+    """The chunks of :func:`_stream_request_body`, without its *done* signal."""
     message = first
     while True:
         if message.get("type") == "http.disconnect":
@@ -941,8 +985,6 @@ async def _stream_request_body(
         if chunk:
             yield chunk
         if not message.get("more_body", False):
-            if done is not None:
-                done.set()
             return
         message = await _receive_first(receive, failure)
 

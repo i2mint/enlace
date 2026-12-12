@@ -32,3 +32,9 @@ def test_non_streaming_request_uses_client_default():
     assert _request_timeout("application/json", _DEFAULT_TIMEOUT_S) is None
     assert _request_timeout("", _DEFAULT_TIMEOUT_S) is None
     assert _request_timeout("text/html", _DEFAULT_TIMEOUT_S) is None
+
+
+def test_mcp_post_accept_list_gets_the_stream_timeout():
+    """Streamable-HTTP MCP POSTs list event-stream second (enlace#159)."""
+    accept = "application/json, text/event-stream"
+    assert _request_timeout(accept, _DEFAULT_TIMEOUT_S)["read"] is None
