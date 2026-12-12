@@ -29,6 +29,9 @@ boundary.
 | [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                                                       |
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
 | [`HeaderValue`](#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
+| [`DEFAULT_MAX_UPSTREAM_CONNECTIONS`](#enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS)    | Upstream connections one proxy (one app, in one gateway worker) may hold at once.                                                                                                                                                                                                             |
+| [`DEFAULT_MAX_KEEPALIVE_CONNECTIONS`](#enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS)   | Idle upstream connections kept open for reuse, and for how long (seconds).                                                                                                                                                                                                                    |
+| [`DEFAULT_POOL_TIMEOUT_S`](#enlace.proxy.DEFAULT_POOL_TIMEOUT_S)              | Seconds a request waits for a free upstream connection before `503`.                                                                                                                                                                                                                          |
 | [`PLATFORM_DEFAULT`](#enlace.proxy.PLATFORM_DEFAULT)                    | the platform's policy ([`platform_proxy_filters()`](#enlace.proxy.platform_proxy_filters)).                                                                                                                                                                                            |
 | [`SANDBOX_CSP`](#enlace.proxy.SANDBOX_CSP)                         | The `Content-Security-Policy` the proxy adds to a document it serves for an app with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or make a credentialed same-origin request to `/auth/*` or another app), but scripts, forms and pop-ups still work.                 |
 
@@ -50,6 +53,23 @@ boundary.
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 The client went away before it finished sending its request body.
+
+### enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS *= 20*
+
+Idle upstream connections kept open for reuse, and for how long (seconds).
+
+### enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS *= 100*
+
+Upstream connections one proxy (one app, in one gateway worker) may hold at
+once. A streaming response (SSE, streamable-HTTP MCP) holds one for as long as
+its client stays; a request beyond the limit waits `pool_timeout` for a free
+one, then gets `503` (enlace#159). Per app: `[http] proxy_max_connections`.
+
+### enlace.proxy.DEFAULT_POOL_TIMEOUT_S *= 5.0*
+
+Seconds a request waits for a free upstream connection before `503`. Short,
+so a full pool answers at once rather than hanging every caller for the
+request timeout. Per app: `[http] proxy_pool_timeout`.
 
 ### enlace.proxy.HeaderValue
 
@@ -99,7 +119,7 @@ scripts, forms and pop-ups still work. An app whose pages need same-origin
 cookies or `localStorage` stops working under it, which is why it is opt-in
 (`app.toml`: `sandbox_html = true`).
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None)
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None, max_connections=None, max_keepalive_connections=None, keepalive_expiry=None, pool_timeout=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -156,6 +176,19 @@ Create an ASGI app that proxies requests to *upstream*.
     /`DELETE` that the browser marks as coming from another site
     (`Sec-Fetch-Site`, else `Origin` against `Host`).
     Requests with neither header (non-browser callers) pass.
+  * **keepalive_expiry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – the
+    upstream connection pool (per proxy, so per app and gateway worker).
+    `None`: [`DEFAULT_MAX_UPSTREAM_CONNECTIONS`](#enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS),
+    [`DEFAULT_MAX_KEEPALIVE_CONNECTIONS`](#enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS) (at most *max_connections*),
+    `DEFAULT_KEEPALIVE_EXPIRY_S`.
+  * **pool_timeout** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – seconds a request waits for a free upstream connection
+    before it is answered `503` with `Retry-After` (and a WARNING is
+    logged). `None`: [`DEFAULT_POOL_TIMEOUT_S`](#enlace.proxy.DEFAULT_POOL_TIMEOUT_S).
+
+A streamed response is relayed only while its client is connected: when the
+client goes away, the upstream request is cancelled and its connection freed,
+so abandoned event streams cannot fill the pool (enlace#159).
+
 * **Returns:**
   An ASGI callable.
 

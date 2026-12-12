@@ -1,4 +1,4 @@
-> built 2026-12-09 14:12 UTC from f5ddee9 (main) · enlace 0.1.94. Details: build_info.json
+> built 2026-12-12 18:33 UTC from 4acee98 (main) · enlace 0.1.95. Details: build_info.json
 
 # index.html.md
 
@@ -321,6 +321,14 @@ defaults → filesystem conventions → app.toml → platform.toml → env vars 
 | `static`         | Static file directory      | Served directly                          |
 
 The reverse proxy carries HTTP, including server-sent events. It does not carry websockets yet: a websocket to a `process` or `external` app is refused with a close (clients see an HTTP 403).
+
+Each proxied app gets its own pool of upstream connections in each gateway worker: 100 by default. A streamed response (server-sent events, a streamable-HTTP MCP session) holds one for as long as its client stays connected, and gives it back as soon as the client leaves. When all are busy, a request waits up to 5 seconds for one, then gets `503` with `Retry-After: 1`, and a WARNING names the app’s upstream. An app that serves many long streams can raise either limit in `app.toml`:
+
+```toml
+[http]
+proxy_max_connections = 300   # per gateway worker
+proxy_pool_timeout = 10       # seconds before 503
+```
 
 Within `asgi` mode, apps are further classified:
 
@@ -1543,7 +1551,7 @@ owned by another tool, and `enlace doctor` reports the same list.
 
 | [`AppConfig`](_autosummary/enlace.base.html.md#enlace.base.AppConfig)(\*, name, route_prefix[, ...])           | Resolved configuration for a single discovered app.                    |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
-| [`AppHttpConfig`](_autosummary/enlace.base.html.md#enlace.base.AppHttpConfig)(\*[, max_body_bytes])                | An app's `[http]` table in `app.toml`: how enlace treats its requests. |
+| [`AppHttpConfig`](_autosummary/enlace.base.html.md#enlace.base.AppHttpConfig)(\*[, max_body_bytes, ...])           | An app's `[http]` table in `app.toml`: how enlace treats its requests. |
 | [`AppImportError`](_autosummary/enlace.base.html.md#enlace.base.AppImportError)(\*, exception_type, message[, ...]) | Why an app could not be loaded, recorded instead of raised.            |
 | [`BuildConfig`](_autosummary/enlace.base.html.md#enlace.base.BuildConfig)(\*[, cwd, install, build, ...])        | Declarative build instructions for an app's compiled frontend.         |
 | [`ConventionsConfig`](_autosummary/enlace.base.html.md#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
@@ -1592,7 +1600,7 @@ item 2). Off by default because a page that relies on same-origin cookies or
 `localStorage` stops working under it; turn it on for an app whose pages
 are not trusted with the visitor’s session.
 
-### *class* enlace.base.AppHttpConfig(, max_body_bytes=None)
+### *class* enlace.base.AppHttpConfig(, max_body_bytes=None, proxy_max_connections=None, proxy_pool_timeout=None)
 
 Bases: `BaseModel`
 
@@ -1609,6 +1617,18 @@ being ignored or coerced.
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'forbid'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+#### proxy_pool()
+
+The keyword arguments for `make_proxy_app` this table sets.
+
+```pycon
+>>> AppHttpConfig(proxy_max_connections=8).proxy_pool()
+{'max_connections': 8}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### *class* enlace.base.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
 
@@ -4576,6 +4596,9 @@ boundary.
 | [`PLATFORM_CREDENTIAL_REQUEST_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_CREDENTIAL_REQUEST_HEADERS) | Request headers carrying platform credentials, withheld from proxied upstreams (the CSRF double-submit token pairs with `enlace_csrf`).                                                                                                                                                       |
 | [`PLATFORM_UNSAFE_RESPONSE_HEADERS`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_UNSAFE_RESPONSE_HEADERS)    | Response headers a proxied upstream may not send on the platform origin: `Clear-Site-Data` could wipe the platform's cookies/storage, and `Service-Worker-Allowed` could let a script under the app's prefix register a service worker controlling the whole origin.                          |
 | [`HeaderValue`](_autosummary/enlace.proxy.html.md#enlace.proxy.HeaderValue)                         | a literal string, or a `Path` whose (stripped) text is read on every request.                                                                                                                                                                                                                 |
+| [`DEFAULT_MAX_UPSTREAM_CONNECTIONS`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS)    | Upstream connections one proxy (one app, in one gateway worker) may hold at once.                                                                                                                                                                                                             |
+| [`DEFAULT_MAX_KEEPALIVE_CONNECTIONS`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS)   | Idle upstream connections kept open for reuse, and for how long (seconds).                                                                                                                                                                                                                    |
+| [`DEFAULT_POOL_TIMEOUT_S`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_POOL_TIMEOUT_S)              | Seconds a request waits for a free upstream connection before `503`.                                                                                                                                                                                                                          |
 | [`PLATFORM_DEFAULT`](_autosummary/enlace.proxy.html.md#enlace.proxy.PLATFORM_DEFAULT)                    | the platform's policy ([`platform_proxy_filters()`](_autosummary/enlace.proxy.html.md#enlace.proxy.platform_proxy_filters)).                                                                                                                                                                                            |
 | [`SANDBOX_CSP`](_autosummary/enlace.proxy.html.md#enlace.proxy.SANDBOX_CSP)                         | The `Content-Security-Policy` the proxy adds to a document it serves for an app with `sandbox_html`: an opaque origin (the page cannot read `enlace_csrf` or make a credentialed same-origin request to `/auth/*` or another app), but scripts, forms and pop-ups still work.                 |
 
@@ -4597,6 +4620,23 @@ boundary.
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 The client went away before it finished sending its request body.
+
+### enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS *= 20*
+
+Idle upstream connections kept open for reuse, and for how long (seconds).
+
+### enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS *= 100*
+
+Upstream connections one proxy (one app, in one gateway worker) may hold at
+once. A streaming response (SSE, streamable-HTTP MCP) holds one for as long as
+its client stays; a request beyond the limit waits `pool_timeout` for a free
+one, then gets `503` (enlace#159). Per app: `[http] proxy_max_connections`.
+
+### enlace.proxy.DEFAULT_POOL_TIMEOUT_S *= 5.0*
+
+Seconds a request waits for a free upstream connection before `503`. Short,
+so a full pool answers at once rather than hanging every caller for the
+request timeout. Per app: `[http] proxy_pool_timeout`.
 
 ### enlace.proxy.HeaderValue
 
@@ -4646,7 +4686,7 @@ scripts, forms and pop-ups still work. An app whose pages need same-origin
 cookies or `localStorage` stops working under it, which is why it is opt-in
 (`app.toml`: `sandbox_html = true`).
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None)
+### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None, max_connections=None, max_keepalive_connections=None, keepalive_expiry=None, pool_timeout=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -4703,6 +4743,19 @@ Create an ASGI app that proxies requests to *upstream*.
     /`DELETE` that the browser marks as coming from another site
     (`Sec-Fetch-Site`, else `Origin` against `Host`).
     Requests with neither header (non-browser callers) pass.
+  * **keepalive_expiry** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – the
+    upstream connection pool (per proxy, so per app and gateway worker).
+    `None`: [`DEFAULT_MAX_UPSTREAM_CONNECTIONS`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_MAX_UPSTREAM_CONNECTIONS),
+    [`DEFAULT_MAX_KEEPALIVE_CONNECTIONS`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_MAX_KEEPALIVE_CONNECTIONS) (at most *max_connections*),
+    `DEFAULT_KEEPALIVE_EXPIRY_S`.
+  * **pool_timeout** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – seconds a request waits for a free upstream connection
+    before it is answered `503` with `Retry-After` (and a WARNING is
+    logged). `None`: [`DEFAULT_POOL_TIMEOUT_S`](_autosummary/enlace.proxy.html.md#enlace.proxy.DEFAULT_POOL_TIMEOUT_S).
+
+A streamed response is relayed only while its client is connected: when the
+client goes away, the upstream request is cancelled and its connection freed,
+so abandoned event streams cannot fill the pool (enlace#159).
+
 * **Returns:**
   An ASGI callable.
 
@@ -5972,7 +6025,7 @@ names apps actually use (letters, digits, `_ - . ~`) are returned unchanged.
 
 # About this build
 
-This documentation was built on **2026-12-09 14:12 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583"><code>f5ddee9</code></a> on branch <code>main</code>, for **enlace 0.1.94** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 18:33 UTC** from commit <a href="https://github.com/i2mint/enlace/commit/4acee9878a9cf96fd5c126ef2f96053958321c88"><code>4acee98</code></a> on branch <code>main</code>, for **enlace 0.1.95** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5981,7 +6034,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583"><code>f5ddee99455d570da83584d1274c06e9881cb583</code></a> |
+| Commit              | <a href="https://github.com/i2mint/enlace/commit/4acee9878a9cf96fd5c126ef2f96053958321c88"><code>4acee9878a9cf96fd5c126ef2f96053958321c88</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -5992,9 +6045,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>i2mint/enlace</code>                                                                 |
-| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/48320703230">48320703230</a>        |
+| Run          | <a href="https://github.com/i2mint/enlace/actions/runs/49010529556">49010529556</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f5ddee99455d570da83584d1274c06e9881cb583</code> (in the history of the built commit) |
+| Event commit | <code>4acee9878a9cf96fd5c126ef2f96053958321c88</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6019,13 +6072,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/enlace/0.1.94/">0.1.94</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/enlace/0.1.95/">0.1.95</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/enlace && cd enlace
-git checkout f5ddee99455d570da83584d1274c06e9881cb583
+git checkout 4acee9878a9cf96fd5c126ef2f96053958321c88
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

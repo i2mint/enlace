@@ -39,7 +39,7 @@ owned by another tool, and `enlace doctor` reports the same list.
 
 | [`AppConfig`](#enlace.base.AppConfig)(\*, name, route_prefix[, ...])           | Resolved configuration for a single discovered app.                    |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
-| [`AppHttpConfig`](#enlace.base.AppHttpConfig)(\*[, max_body_bytes])                | An app's `[http]` table in `app.toml`: how enlace treats its requests. |
+| [`AppHttpConfig`](#enlace.base.AppHttpConfig)(\*[, max_body_bytes, ...])           | An app's `[http]` table in `app.toml`: how enlace treats its requests. |
 | [`AppImportError`](#enlace.base.AppImportError)(\*, exception_type, message[, ...]) | Why an app could not be loaded, recorded instead of raised.            |
 | [`BuildConfig`](#enlace.base.BuildConfig)(\*[, cwd, install, build, ...])        | Declarative build instructions for an app's compiled frontend.         |
 | [`ConventionsConfig`](#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
@@ -88,7 +88,7 @@ item 2). Off by default because a page that relies on same-origin cookies or
 `localStorage` stops working under it; turn it on for an app whose pages
 are not trusted with the visitor’s session.
 
-### *class* enlace.base.AppHttpConfig(, max_body_bytes=None)
+### *class* enlace.base.AppHttpConfig(, max_body_bytes=None, proxy_max_connections=None, proxy_pool_timeout=None)
 
 Bases: `BaseModel`
 
@@ -105,6 +105,18 @@ being ignored or coerced.
 #### model_config *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[ConfigDict]* *= {'extra': 'forbid'}*
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
+
+#### proxy_pool()
+
+The keyword arguments for `make_proxy_app` this table sets.
+
+```pycon
+>>> AppHttpConfig(proxy_max_connections=8).proxy_pool()
+{'max_connections': 8}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### *class* enlace.base.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
 

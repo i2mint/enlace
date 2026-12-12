@@ -290,12 +290,16 @@
 <span class="sd">boundary.</span>
 <span class="sd">"""</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">unquote</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">enlace.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">path_under</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1">#: Cookies the platform itself sets on its own origin -- enlace_auth's defaults</span>
 <span class="c1">#: (``AuthConfig.session_cookie_name``, ``CSRFMiddleware`` cookie name, the</span>
@@ -598,8 +602,28 @@
 <span class="c1"># upstream so a stuck app can't tie up the gateway indefinitely.</span>
 <span class="n">_DEFAULT_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">60.0</span>
 
+<span class="c1">#: Upstream connections one proxy (one app, in one gateway worker) may hold at</span>
+<span class="c1">#: once. A streaming response (SSE, streamable-HTTP MCP) holds one for as long as</span>
+<span class="c1">#: its client stays; a request beyond the limit waits ``pool_timeout`` for a free</span>
+<span class="c1">#: one, then gets ``503`` (enlace#159). Per app: ``[http] proxy_max_connections``.</span>
+<span class="n">DEFAULT_MAX_UPSTREAM_CONNECTIONS</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="c1">#: Idle upstream connections kept open for reuse, and for how long (seconds).</span>
+<span class="n">DEFAULT_MAX_KEEPALIVE_CONNECTIONS</span> <span class="o">=</span> <span class="mi">20</span>
+<span class="n">DEFAULT_KEEPALIVE_EXPIRY_S</span> <span class="o">=</span> <span class="mf">5.0</span>
+<span class="c1">#: Seconds a request waits for a free upstream connection before ``503``. Short,</span>
+<span class="c1">#: so a full pool answers at once rather than hanging every caller for the</span>
+<span class="c1">#: request timeout. Per app: ``[http] proxy_pool_timeout``.</span>
+<span class="n">DEFAULT_POOL_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
+<span class="c1">#: ``Retry-After`` (seconds) on the ``503`` a full pool answers.</span>
+<span class="n">_POOL_FULL_RETRY_AFTER_S</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="c1">#: A full pool is logged at most once per this many seconds per proxy, with the</span>
+<span class="c1">#: count of requests it refused since, so retrying clients cannot flood the log.</span>
+<span class="n">_POOL_FULL_LOG_INTERVAL_S</span> <span class="o">=</span> <span class="mf">10.0</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_request_timeout</span><span class="p">(</span><span class="n">accept</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_request_timeout</span><span class="p">(</span>
+    <span class="n">accept</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">pool</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Per-request httpx timeout override (for ``request.extensions['timeout']``).</span>
 
 <span class="sd">    Long-lived streams must **not** be killed by the read timeout: a</span>
@@ -611,11 +635,30 @@
 <span class="sd">    ``None`` here — they use the client's default bounded timeout.</span>
 
 <span class="sd">    Returns a timeout dict in httpx's ``request.extensions['timeout']`` shape,</span>
-<span class="sd">    or ``None`` to leave the client default in place.</span>
+<span class="sd">    or ``None`` to leave the client default in place. *pool* is the wait for a</span>
+<span class="sd">    free upstream connection (default: *base*).</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">accept</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"text/event-stream"</span><span class="p">):</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"connect"</span><span class="p">:</span> <span class="n">base</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"write"</span><span class="p">:</span> <span class="n">base</span><span class="p">,</span> <span class="s2">"pool"</span><span class="p">:</span> <span class="n">base</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">_accepts_event_stream</span><span class="p">(</span><span class="n">accept</span><span class="p">):</span>
+        <span class="n">pool</span> <span class="o">=</span> <span class="n">base</span> <span class="k">if</span> <span class="n">pool</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pool</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"connect"</span><span class="p">:</span> <span class="n">base</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"write"</span><span class="p">:</span> <span class="n">base</span><span class="p">,</span> <span class="s2">"pool"</span><span class="p">:</span> <span class="n">pool</span><span class="p">}</span>
     <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_accepts_event_stream</span><span class="p">(</span><span class="n">accept</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether an ``Accept`` header lists ``text/event-stream`` anywhere.</span>
+
+<span class="sd">    Streamable-HTTP MCP clients POST with ``application/json, text/event-stream``</span>
+<span class="sd">    and may get an event stream back.</span>
+
+<span class="sd">    &gt;&gt;&gt; _accepts_event_stream("application/json, Text/Event-Stream; q=0.9")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _accepts_event_stream("application/json")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">part</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"text/event-stream"</span>
+        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">accept</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>
+    <span class="p">)</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_PlatformDefault</span><span class="p">:</span>
@@ -718,6 +761,10 @@
     <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">sandbox_html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">platform</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_connections</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_keepalive_connections</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">keepalive_expiry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">pool_timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Create an ASGI app that proxies requests to *upstream*.</span>
 
@@ -774,6 +821,18 @@
 <span class="sd">            /``DELETE`` that the browser marks as coming from another site</span>
 <span class="sd">            (``Sec-Fetch-Site``, else ``Origin`` against ``Host``).</span>
 <span class="sd">            Requests with neither header (non-browser callers) pass.</span>
+<span class="sd">        max_connections / max_keepalive_connections / keepalive_expiry: the</span>
+<span class="sd">            upstream connection pool (per proxy, so per app and gateway worker).</span>
+<span class="sd">            ``None``: :data:`DEFAULT_MAX_UPSTREAM_CONNECTIONS`,</span>
+<span class="sd">            :data:`DEFAULT_MAX_KEEPALIVE_CONNECTIONS` (at most *max_connections*),</span>
+<span class="sd">            :data:`DEFAULT_KEEPALIVE_EXPIRY_S`.</span>
+<span class="sd">        pool_timeout: seconds a request waits for a free upstream connection</span>
+<span class="sd">            before it is answered ``503`` with ``Retry-After`` (and a WARNING is</span>
+<span class="sd">            logged). ``None``: :data:`DEFAULT_POOL_TIMEOUT_S`.</span>
+
+<span class="sd">    A streamed response is relayed only while its client is connected: when the</span>
+<span class="sd">    client goes away, the upstream request is cancelled and its connection freed,</span>
+<span class="sd">    so abandoned event streams cannot fill the pool (enlace#159).</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        An ASGI callable.</span>
@@ -814,6 +873,10 @@
         <span class="n">routes</span><span class="o">=</span><span class="n">routes</span><span class="p">,</span>
         <span class="n">refuse_cross_site_writes</span><span class="o">=</span><span class="n">refuse_cross_site_writes</span><span class="p">,</span>
         <span class="n">sandbox_html</span><span class="o">=</span><span class="n">sandbox_html</span><span class="p">,</span>
+        <span class="n">max_connections</span><span class="o">=</span><span class="n">max_connections</span><span class="p">,</span>
+        <span class="n">max_keepalive_connections</span><span class="o">=</span><span class="n">max_keepalive_connections</span><span class="p">,</span>
+        <span class="n">keepalive_expiry</span><span class="o">=</span><span class="n">keepalive_expiry</span><span class="p">,</span>
+        <span class="n">pool_timeout</span><span class="o">=</span><span class="n">pool_timeout</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -822,8 +885,12 @@
 <span class="w">    </span><span class="sd">"""Pure-ASGI reverse proxy backed by ``httpx.AsyncClient``.</span>
 
 <span class="sd">    The request body is streamed to the upstream as it arrives, so a slow upload holds</span>
-<span class="sd">    one upstream connection (httpx's default pool: 100) for as long as the client takes</span>
-<span class="sd">    to send it, and the body cap (``enlace.body_limit``) fires mid-stream.</span>
+<span class="sd">    one upstream connection (of ``max_connections``) for as long as the client takes</span>
+<span class="sd">    to send it, and the body cap (``enlace.body_limit``) fires mid-stream. Once the</span>
+<span class="sd">    body is in, the proxy watches for the client's ``http.disconnect`` and cancels the</span>
+<span class="sd">    upstream exchange when it comes: ASGI servers drop a ``send`` to a gone client</span>
+<span class="sd">    without an error, so without the watch an idle event stream would hold its</span>
+<span class="sd">    upstream connection forever.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -840,8 +907,35 @@
         <span class="n">routes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">refuse_cross_site_writes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">sandbox_html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">max_connections</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_keepalive_connections</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">keepalive_expiry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">pool_timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sandbox_html</span> <span class="o">=</span> <span class="n">sandbox_html</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_connections</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">DEFAULT_MAX_UPSTREAM_CONNECTIONS</span>
+            <span class="k">if</span> <span class="n">max_connections</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">max_connections</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_connections</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_connections must be &gt;= 1, not </span><span class="si">{</span><span class="n">max_connections</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_keepalive_connections</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">max_connections</span><span class="p">,</span>
+            <span class="n">DEFAULT_MAX_KEEPALIVE_CONNECTIONS</span>
+            <span class="k">if</span> <span class="n">max_keepalive_connections</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">max_keepalive_connections</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">keepalive_expiry</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">DEFAULT_KEEPALIVE_EXPIRY_S</span> <span class="k">if</span> <span class="n">keepalive_expiry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">keepalive_expiry</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pool_timeout</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">DEFAULT_POOL_TIMEOUT_S</span> <span class="k">if</span> <span class="n">pool_timeout</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">pool_timeout</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pool_timeout</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pool_timeout must be &gt; 0, not </span><span class="si">{</span><span class="n">pool_timeout</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_refused</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_logged_at</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"-inf"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">routes</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"routes must be an iterable of prefixes, not one string"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_routes</span> <span class="o">=</span> <span class="p">(</span>
@@ -882,7 +976,12 @@
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_client</span> <span class="o">=</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">(</span>
                 <span class="n">base_url</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">upstream</span><span class="p">,</span>
-                <span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">timeout</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">httpx</span><span class="o">.</span><span class="n">Timeout</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">timeout</span><span class="p">,</span> <span class="n">pool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pool_timeout</span><span class="p">),</span>
+                <span class="n">limits</span><span class="o">=</span><span class="n">httpx</span><span class="o">.</span><span class="n">Limits</span><span class="p">(</span>
+                    <span class="n">max_connections</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_connections</span><span class="p">,</span>
+                    <span class="n">max_keepalive_connections</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_keepalive_connections</span><span class="p">,</span>
+                    <span class="n">keepalive_expiry</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">keepalive_expiry</span><span class="p">,</span>
+                <span class="p">),</span>
                 <span class="n">follow_redirects</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_client</span>
@@ -930,11 +1029,14 @@
         <span class="c1"># gateway never holds (or re-copies) the whole of it, and the body cap</span>
         <span class="c1"># (enlace.body_limit) fires while the upstream is already receiving.</span>
         <span class="n">body_failure</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">body_done</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>  <span class="c1"># the disconnect watch may call receive() after it</span>
         <span class="n">first</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_receive_first</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">)</span>
         <span class="n">has_body</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"more_body"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
-        <span class="n">content</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">_stream_request_body</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">)</span> <span class="k">if</span> <span class="n">has_body</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">""</span>
-        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">has_body</span><span class="p">:</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="n">_stream_request_body</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">,</span> <span class="n">done</span><span class="o">=</span><span class="n">body_done</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
+            <span class="n">body_done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
 
         <span class="c1"># Forward headers (skip hop-by-hop)</span>
         <span class="n">headers</span> <span class="o">=</span> <span class="p">{}</span>
@@ -971,9 +1073,39 @@
         <span class="c1"># SSE / streaming upstreams must not be cut off by the read timeout —</span>
         <span class="c1"># see _request_timeout. Override per-request so an idle event stream</span>
         <span class="c1"># stays open instead of dropping every `self.timeout` seconds.</span>
-        <span class="n">timeout_override</span> <span class="o">=</span> <span class="n">_request_timeout</span><span class="p">(</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"accept"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">timeout</span><span class="p">)</span>
+        <span class="n">timeout_override</span> <span class="o">=</span> <span class="n">_request_timeout</span><span class="p">(</span>
+            <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"accept"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">timeout</span><span class="p">,</span> <span class="n">pool</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pool_timeout</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">timeout_override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">request</span><span class="o">.</span><span class="n">extensions</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span> <span class="o">=</span> <span class="n">timeout_override</span>
+
+        <span class="k">await</span> <span class="n">_until_disconnect</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_exchange</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">,</span> <span class="n">send</span><span class="p">),</span>
+            <span class="n">receive</span><span class="p">,</span>
+            <span class="n">body_done</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_log_pool_full</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""WARNING for a request refused on a full pool, throttled per proxy."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_refused</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_logged_at</span> <span class="o">&lt;</span> <span class="n">_POOL_FULL_LOG_INTERVAL_S</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"proxy to </span><span class="si">%s</span><span class="s2">: all </span><span class="si">%d</span><span class="s2"> upstream connections busy for </span><span class="si">%.1f</span><span class="s2">s; answered 503 "</span>
+            <span class="s2">"to </span><span class="si">%d</span><span class="s2"> request(s) since the last report, latest </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">upstream</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">max_connections</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">pool_timeout</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_refused</span><span class="p">,</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">method</span><span class="p">,</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_logged_at</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_full_refused</span> <span class="o">=</span> <span class="n">now</span><span class="p">,</span> <span class="mi">0</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_exchange</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">client</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="n">body_failure</span><span class="p">,</span> <span class="n">send</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Send *request* upstream and relay its response to *send*."""</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
 
         <span class="k">try</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
@@ -981,11 +1113,20 @@
             <span class="k">finally</span><span class="p">:</span>
                 <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="s2">"aclose"</span><span class="p">):</span>
                     <span class="k">await</span> <span class="n">content</span><span class="o">.</span><span class="n">aclose</span><span class="p">()</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">body_failure</span><span class="p">:</span>
                 <span class="c1"># `receive` failed (the body cap, a disconnect): that is the answer,</span>
                 <span class="c1"># not "the upstream is unavailable".</span>
                 <span class="k">raise</span> <span class="n">body_failure</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">PoolTimeout</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_log_pool_full</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+                <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span>
+                    <span class="n">send</span><span class="p">,</span>
+                    <span class="mi">503</span><span class="p">,</span>
+                    <span class="sa">b</span><span class="s2">"Service Unavailable: upstream busy, retry shortly"</span><span class="p">,</span>
+                    <span class="n">headers</span><span class="o">=</span><span class="p">[(</span><span class="sa">b</span><span class="s2">"retry-after"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">_POOL_FULL_RETRY_AFTER_S</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())],</span>
+                <span class="p">)</span>
+                <span class="k">return</span>
             <span class="k">await</span> <span class="n">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"Bad Gateway: upstream unavailable"</span><span class="p">)</span>
             <span class="k">return</span>
 
@@ -1050,6 +1191,43 @@
 
 
 
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_wait_for_disconnect</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">ready</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Wait, once *ready* is set, for the client's ``http.disconnect``.</span>
+
+<span class="sd">    True when it came. False when ``receive`` failed or answered anything else:</span>
+<span class="sd">    after the body a server has nothing else to send, so a ``receive`` that does</span>
+<span class="sd">    (a middleware replaying a cached body, say) cannot tell, and looping on it</span>
+<span class="sd">    would spin without yielding. The caller then lets the exchange run its course.</span>
+<span class="sd">    """</span>
+    <span class="k">await</span> <span class="n">ready</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="n">receive</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a server or test harness that can't tell</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"http.disconnect"</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_until_disconnect</span><span class="p">(</span><span class="n">work</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">ready</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run the coroutine *work*, cancelling it if the client disconnects first.</span>
+
+<span class="sd">    The watch starts once *ready* is set (the request body has been read), since</span>
+<span class="sd">    only one reader may call ``receive``. An exception from *work* propagates as is.</span>
+<span class="sd">    """</span>
+    <span class="n">task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">ensure_future</span><span class="p">(</span><span class="n">work</span><span class="p">)</span>
+    <span class="n">watcher</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">ensure_future</span><span class="p">(</span><span class="n">_wait_for_disconnect</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">ready</span><span class="p">))</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">({</span><span class="n">task</span><span class="p">,</span> <span class="n">watcher</span><span class="p">},</span> <span class="n">return_when</span><span class="o">=</span><span class="n">asyncio</span><span class="o">.</span><span class="n">FIRST_COMPLETED</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">done</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">watcher</span><span class="o">.</span><span class="n">result</span><span class="p">():</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">({</span><span class="n">task</span><span class="p">})</span>  <span class="c1"># no way to watch: let the exchange finish</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">pending</span> <span class="ow">in</span> <span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">watcher</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">pending</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+                <span class="n">pending</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">watcher</span><span class="p">,</span> <span class="n">return_exceptions</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">cancelled</span><span class="p">():</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>  <span class="c1"># re-raise the exchange's own exception, if any</span>
+
+
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_receive_first</span><span class="p">(</span><span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The first ``receive()`` message; a failure is recorded and re-raised."""</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1059,14 +1237,28 @@
         <span class="k">raise</span>
 
 
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_stream_request_body</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">):</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_stream_request_body</span><span class="p">(</span>
+    <span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">done</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Yield the request body chunk by chunk, starting from the already-read ``first``.</span>
 
 <span class="sd">    An exception from ``receive`` (``enlace.body_limit``'s cap, say) is recorded in</span>
 <span class="sd">    ``failure`` and re-raised, so the caller can tell it from an upstream error. A</span>
 <span class="sd">    client that disconnects mid-body raises :class:`ClientDisconnected`, so the</span>
-<span class="sd">    upstream sees a broken request, never a short one that looks complete.</span>
+<span class="sd">    upstream sees a broken request, never a short one that looks complete. *done* is</span>
+<span class="sd">    set once the stream ends, however it ends: nothing reads ``receive`` here after</span>
+<span class="sd">    that, so the disconnect watch may (enlace#159).</span>
 <span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">_body_chunks</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">):</span>
+            <span class="k">yield</span> <span class="n">chunk</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">done</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_body_chunks</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="nb">list</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The chunks of :func:`_stream_request_body`, without its *done* signal."""</span>
     <span class="n">message</span> <span class="o">=</span> <span class="n">first</span>
     <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"http.disconnect"</span><span class="p">:</span>
@@ -1108,13 +1300,13 @@
     <span class="k">return</span> <span class="n">out</span>
 
 
-<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_send_error</span><span class="p">(</span><span class="n">send</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">())</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send a simple error response."""</span>
     <span class="k">await</span> <span class="n">send</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"http.response.start"</span><span class="p">,</span>
             <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
-            <span class="s2">"headers"</span><span class="p">:</span> <span class="p">[(</span><span class="sa">b</span><span class="s2">"content-type"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"text/plain"</span><span class="p">)],</span>
+            <span class="s2">"headers"</span><span class="p">:</span> <span class="p">[(</span><span class="sa">b</span><span class="s2">"content-type"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"text/plain"</span><span class="p">),</span> <span class="o">*</span><span class="n">headers</span><span class="p">],</span>
         <span class="p">}</span>
     <span class="p">)</span>
     <span class="k">await</span> <span class="n">send</span><span class="p">(</span>
@@ -1152,7 +1344,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=d16c9199"></script>
+</div><script src="../../_static/documentation_options.js?v=782ce5ff"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

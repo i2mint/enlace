@@ -326,7 +326,7 @@ owned by another tool, and <code class="docutils literal notranslate"><span clas
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.base.AppConfig" title="enlace.base.AppConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppConfig</span></code></a>(*, name, route_prefix[, ...])</p></td>
 <td><p>Resolved configuration for a single discovered app.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#enlace.base.AppHttpConfig" title="enlace.base.AppHttpConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppHttpConfig</span></code></a>(*[, max_body_bytes])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#enlace.base.AppHttpConfig" title="enlace.base.AppHttpConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppHttpConfig</span></code></a>(*[, max_body_bytes, ...])</p></td>
 <td><p>An app's <code class="docutils literal notranslate"><span class="pre">[http]</span></code> table in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>: how enlace treats its requests.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#enlace.base.AppImportError" title="enlace.base.AppImportError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AppImportError</span></code></a>(*, exception_type, message[, ...])</p></td>
@@ -398,7 +398,7 @@ are not trusted with the visitor’s session.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="enlace.base.AppHttpConfig">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.base.</span></span><span class="sig-name descname"><span class="pre">AppHttpConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_body_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/base.html#AppHttpConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.base.AppHttpConfig" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">enlace.base.</span></span><span class="sig-name descname"><span class="pre">AppHttpConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_body_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proxy_max_connections</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proxy_pool_timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/base.html#AppHttpConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.base.AppHttpConfig" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></p>
 <p>An app’s <code class="docutils literal notranslate"><span class="pre">[http]</span></code> table in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>: how enlace treats its requests.</p>
 <p>Strict: a misspelt key or a non-integer value fails discovery rather than
@@ -413,6 +413,21 @@ being ignored or coerced.</p>
 <dt class="sig sig-object py" id="enlace.base.AppHttpConfig.model_config">
 <span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><span class="pre">ConfigDict</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'extra':</span> <span class="pre">'forbid'}</span></span><a class="headerlink" href="#enlace.base.AppHttpConfig.model_config" title="Link to this definition">¶</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<code class="code docutils literal notranslate"><span class="pre">ConfigDict</span></code>][pydantic.config.ConfigDict].</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="enlace.base.AppHttpConfig.proxy_pool">
+<span class="sig-name descname"><span class="pre">proxy_pool</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/enlace/base.html#AppHttpConfig.proxy_pool"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#enlace.base.AppHttpConfig.proxy_pool" title="Link to this definition">¶</a></dt>
+<dd><p>The keyword arguments for <code class="docutils literal notranslate"><span class="pre">make_proxy_app</span></code> this table sets.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">AppHttpConfig</span><span class="p">(</span><span class="n">proxy_max_connections</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span><span class="o">.</span><span class="n">proxy_pool</span><span class="p">()</span>
+<span class="go">{'max_connections': 8}</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -730,6 +745,7 @@ when one is close, the enlace table it was probably meant to be.</p>
 </li>
 <li><a class="reference internal" href="#enlace.base.AppHttpConfig"><code class="docutils literal notranslate"><span class="pre">AppHttpConfig</span></code></a><ul>
 <li><a class="reference internal" href="#enlace.base.AppHttpConfig.model_config"><code class="docutils literal notranslate"><span class="pre">AppHttpConfig.model_config</span></code></a></li>
+<li><a class="reference internal" href="#enlace.base.AppHttpConfig.proxy_pool"><code class="docutils literal notranslate"><span class="pre">AppHttpConfig.proxy_pool()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#enlace.base.AppImportError"><code class="docutils literal notranslate"><span class="pre">AppImportError</span></code></a><ul>
@@ -771,7 +787,7 @@ when one is close, the enlace table it was probably meant to be.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=d16c9199"></script>
+</div><script src="../_static/documentation_options.js?v=782ce5ff"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -318,6 +318,14 @@ defaults → filesystem conventions → app.toml → platform.toml → env vars 
 
 The reverse proxy carries HTTP, including server-sent events. It does not carry websockets yet: a websocket to a `process` or `external` app is refused with a close (clients see an HTTP 403).
 
+Each proxied app gets its own pool of upstream connections in each gateway worker: 100 by default. A streamed response (server-sent events, a streamable-HTTP MCP session) holds one for as long as its client stays connected, and gives it back as soon as the client leaves. When all are busy, a request waits up to 5 seconds for one, then gets `503` with `Retry-After: 1`, and a WARNING names the app’s upstream. An app that serves many long streams can raise either limit in `app.toml`:
+
+```toml
+[http]
+proxy_max_connections = 300   # per gateway worker
+proxy_pool_timeout = 10       # seconds before 503
+```
+
 Within `asgi` mode, apps are further classified:
 
 | Type            | How detected                                | How mounted                     |

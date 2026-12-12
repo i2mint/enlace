@@ -643,6 +643,7 @@
             <span class="n">upstream</span><span class="o">=</span><span class="sa">f</span><span class="s2">"http://127.0.0.1:</span><span class="si">{</span><span class="n">app</span><span class="o">.</span><span class="n">port</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">strip_prefix</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">route_prefix</span><span class="p">,</span>
             <span class="n">sandbox_html</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">sandbox_html</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">app</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">proxy_pool</span><span class="p">(),</span>
             <span class="o">**</span><span class="n">platform_proxy_filters</span><span class="p">(</span>
                 <span class="n">platform</span><span class="p">,</span> <span class="n">forward_credentials</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">forward_platform_credentials</span>
             <span class="p">),</span>
@@ -711,6 +712,7 @@
             <span class="n">upstream</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">upstream_url</span><span class="p">,</span>
             <span class="n">strip_prefix</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">route_prefix</span><span class="p">,</span>
             <span class="n">sandbox_html</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">sandbox_html</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">app</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">proxy_pool</span><span class="p">(),</span>
             <span class="o">**</span><span class="n">platform_proxy_filters</span><span class="p">(</span><span class="n">platform</span><span class="p">),</span>
         <span class="p">)</span></div>
 </div>
@@ -816,7 +818,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=d16c9199"></script>
+</div><script src="../../_static/documentation_options.js?v=782ce5ff"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

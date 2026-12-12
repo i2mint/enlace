@@ -630,6 +630,12 @@ enlace<span class="w"> </span>analytics<span class="w"> </span><span class="o">[
 </table>
 </div>
 <p>The reverse proxy carries HTTP, including server-sent events. It does not carry websockets yet: a websocket to a <code class="docutils literal notranslate"><span class="pre">process</span></code> or <code class="docutils literal notranslate"><span class="pre">external</span></code> app is refused with a close (clients see an HTTP 403).</p>
+<p>Each proxied app gets its own pool of upstream connections in each gateway worker: 100 by default. A streamed response (server-sent events, a streamable-HTTP MCP session) holds one for as long as its client stays connected, and gives it back as soon as the client leaves. When all are busy, a request waits up to 5 seconds for one, then gets <code class="docutils literal notranslate"><span class="pre">503</span></code> with <code class="docutils literal notranslate"><span class="pre">Retry-After:</span> <span class="pre">1</span></code>, and a WARNING names the app’s upstream. An app that serves many long streams can raise either limit in <code class="docutils literal notranslate"><span class="pre">app.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[http]</span>
+<span class="n">proxy_max_connections</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="w">   </span><span class="c1"># per gateway worker</span>
+<span class="n">proxy_pool_timeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="w">       </span><span class="c1"># seconds before 503</span>
+</pre></div>
+</div>
 <p>Within <code class="docutils literal notranslate"><span class="pre">asgi</span></code> mode, apps are further classified:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -806,7 +812,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-09 14:12 UTC from <a href="https://github.com/i2mint/enlace/commit/f5ddee99455d570da83584d1274c06e9881cb583">f5ddee9</a> (main) · enlace 0.1.94 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-12 18:33 UTC from <a href="https://github.com/i2mint/enlace/commit/4acee9878a9cf96fd5c126ef2f96053958321c88">4acee98</a> (main) · enlace 0.1.95 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -891,7 +897,7 @@ ruff<span class="w"> </span>check<span class="w"> </span>.<span class="w"> </spa
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=d16c9199"></script>
+</div><script src="_static/documentation_options.js?v=782ce5ff"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
