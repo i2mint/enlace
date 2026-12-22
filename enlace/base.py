@@ -314,6 +314,15 @@ class AppConfig(BaseModel):
             "as written for the auth plugin (see enlace_auth.features)."
         ),
     )
+    # Opaque to enlace too, for the same reason.
+    link_previews: Optional[Any] = Field(
+        default=None,
+        description=(
+            "app.toml link_previews: the file, inside the app's frontend folder, "
+            "that names the gated pages whose title, line and picture the sign-in "
+            "page may show (see enlace_auth.auth.link_previews)."
+        ),
+    )
     user_store: bool = Field(
         default=False,
         description=(

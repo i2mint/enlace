@@ -603,3 +603,18 @@ def test_a_features_value_that_is_not_a_table_does_not_stop_discovery(tmp_apps_d
     (app_dir / "app.toml").write_text('access = "public"\nfeatures = "family"\n')
     (app,) = _make_discoverer().discover(tmp_apps_dir)
     assert app.features == "family"
+
+
+@pytest.mark.parametrize("value, seen", [('"list.json"', "list.json"), ("3", 3)])
+def test_link_previews_reaches_the_auth_plugin_as_written(tmp_apps_dir, value, seen):
+    """enlace carries the key and never judges it, for either kind of app."""
+    for name in ("api", "site"):
+        app = tmp_apps_dir / name
+        (app / "frontend").mkdir(parents=True)
+        (app / "frontend" / "index.html").write_text("<h1>x</h1>")
+        (app / "app.toml").write_text(f"link_previews = {value}\n")
+    (tmp_apps_dir / "api" / "server.py").write_text(
+        "from fastapi import FastAPI\napp = FastAPI()\n"
+    )
+    apps = ConventionDiscoverer().discover(tmp_apps_dir)
+    assert {a.name: a.link_previews for a in apps} == {"api": seen, "site": seen}
