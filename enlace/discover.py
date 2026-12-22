@@ -446,6 +446,8 @@ _CORE_TOML_FIELD_MAP = {
     "allowed_users": "allowed_users",
     "user_store": "user_store",
     "features": "features",
+    # What a signed-out visitor may be told of the app; consumed by enlace_auth.
+    "link_previews": "link_previews",
     # CSRF on the app's own write paths; consumed by enlace_auth, like access.
     "csrf": "csrf",
     "display_name": "display_name",
