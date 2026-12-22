@@ -2,11 +2,10 @@
 
 > Serve all your web apps from a single process — they don't import it, they don't know it's there
 
-
 ## Pages
 
 - [enlace](index.html.md): enlace serves all your web apps from one gateway: it discovers them by convention in a directory, mo...
-- [API reference](api.html.md): | &#96;enlace&#96;   | enlace -- Compose, serve, and deploy multiple web apps from a single codebase.   |
+- [API reference](api.html.md): | enlace | enlace -- Compose, serve, and deploy multiple web apps from a single codebase. |
 - [enlace](_autosummary/enlace.html.md): enlace – Compose, serve, and deploy multiple web apps from a single codebase.
 - [enlace.access](_autosummary/enlace.access.html.md): Who may reach an app: the one predicate the gate and the launcher both call.
 - [enlace.analytics](_autosummary/enlace.analytics.html.md): Privacy-first page-view analytics, turned on per app.
@@ -15,10 +14,10 @@
 - [enlace.appmeta](_autosummary/enlace.appmeta.html.md): App metadata: harvest, resolve, and render titles / descriptions / keywords / icons.
 - [enlace.base](_autosummary/enlace.base.html.md): Core data structures for enlace platform configuration.
 - [enlace.body_limit](_autosummary/enlace.body_limit.html.md): A cap on request bodies, so no POST can make the gateway hold an arbitrary amount.
-- [enlace.build](_autosummary/enlace.build.html.md): Run and validate declarative app builds from &#96;app.toml&#96; &#96;&#91;build&#93;&#96;.
+- [enlace.build](_autosummary/enlace.build.html.md): Run and validate declarative app builds from app.toml &#91;build&#93;.
 - [enlace.compose](_autosummary/enlace.compose.html.md): ASGI app composition for enlace.
-- [enlace.data_mounts](_autosummary/enlace.data_mounts.html.md): Read-only data directories served under an app’s route (app.toml &#96;&#91;data_mounts&#93;&#96;).
-- [enlace.data_serve](_autosummary/enlace.data_serve.html.md): Serve a subfolder of an app’s data root read-only (app.toml &#96;&#91;data&#93;&#96;).
+- [enlace.data_mounts](_autosummary/enlace.data_mounts.html.md): Read-only data directories served under an app’s route (app.toml &#91;data_mounts&#93;).
+- [enlace.data_serve](_autosummary/enlace.data_serve.html.md): Serve a subfolder of an app’s data root read-only (app.toml &#91;data&#93;).
 - [enlace.degraded](_autosummary/enlace.degraded.html.md): Loud-and-local app-load failures: a 500 stub for the one app that broke.
 - [enlace.diagnose](_autosummary/enlace.diagnose.html.md): Diagnose app compatibility with enlace.
 - [enlace.discover](_autosummary/enlace.discover.html.md): Convention-based app discovery for enlace.
@@ -28,15 +27,15 @@
 - [enlace.html_rewrite](_autosummary/enlace.html_rewrite.html.md): Rewrite HTML response bodies from pure-ASGI middleware.
 - [enlace.identity](_autosummary/enlace.identity.html.md): Turn the request’s identity into a per-user directory name that never collides.
 - [enlace.manifest](_autosummary/enlace.manifest.html.md): Deploy manifest: build-identity for diagnosing “what is actually deployed”.
-- [enlace.package_page](_autosummary/enlace.package_page.html.md): Serve an app’s page from its Python package: the shell and its &#96;/ui/&#96; assets.
+- [enlace.package_page](_autosummary/enlace.package_page.html.md): Serve an app’s page from its Python package: the shell and its /ui/ assets.
 - [enlace.proxy](_autosummary/enlace.proxy.html.md): Lightweight ASGI reverse proxy for process and external backends.
 - [enlace.ratelimit](_autosummary/enlace.ratelimit.html.md): Opt-in, per-app, per-client rate limits for mounted apps.
-- [enlace.response_headers](_autosummary/enlace.response_headers.html.md): Per-app response headers declared in &#96;app.toml&#96;; cross-origin isolation in a line.
+- [enlace.response_headers](_autosummary/enlace.response_headers.html.md): Per-app response headers declared in app.toml; cross-origin isolation in a line.
 - [enlace.strategies](_autosummary/enlace.strategies.html.md): Backend-strategy registry and built-in strategies for enlace.
 - [enlace.supervise](_autosummary/enlace.supervise.html.md): Dev-mode process supervisor for enlace.
 - [enlace.util](_autosummary/enlace.util.html.md): Internal helpers for enlace.
-- [For AI agents](ai-agents.html.md): &#96;enlace&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-12 18:33 UTC&#42;&#42; from commit &lt;a href="https://github.com/i2m...
+- [For AI agents](ai-agents.html.md): enlace ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 18:56 UTC from commit 1c9e48e on branch main, for enlace ...
 
 ## Optional
 

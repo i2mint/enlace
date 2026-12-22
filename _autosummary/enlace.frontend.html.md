@@ -38,7 +38,7 @@ documents\*\* (`Cache-Control: no-cache`) — see [`RevalidatingStaticFiles`](#e
 Extensions the standard `mimetypes` table lacks, which would otherwise be served as
 `text/plain` (and gzipped). ONNX models are binary weights (#113).
 
-### *class* enlace.frontend.LandingWithUnknownApp404(, landing_dir)
+### *class* enlace.frontend.LandingWithUnknownApp404(`*`, landing_dir)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

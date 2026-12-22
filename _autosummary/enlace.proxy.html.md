@@ -119,7 +119,7 @@ scripts, forms and pop-ups still work. An app whose pages need same-origin
 cookies or `localStorage` stops working under it, which is why it is opt-in
 (`app.toml`: `sandbox_html = true`).
 
-### enlace.proxy.make_proxy_app(, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None, max_connections=None, max_keepalive_connections=None, keepalive_expiry=None, pool_timeout=None)
+### enlace.proxy.make_proxy_app(`*`, upstream, strip_prefix='', cookie_filter=PLATFORM_DEFAULT, set_cookie_filter=PLATFORM_DEFAULT, drop_request_headers=PLATFORM_DEFAULT, drop_response_headers=PLATFORM_DEFAULT, add_request_headers=None, routes=None, refuse_cross_site_writes=False, sandbox_html=False, platform=None, max_connections=None, max_keepalive_connections=None, keepalive_expiry=None, pool_timeout=None)
 
 Create an ASGI app that proxies requests to *upstream*.
 
@@ -192,7 +192,7 @@ so abandoned event streams cannot fill the pool (enlace#159).
 * **Returns:**
   An ASGI callable.
 
-### enlace.proxy.platform_cookie_filter(, names=('enlace_session', 'enlace_csrf', 'enlace_oauth_state', 'enlace_signup'), prefixes=('shared_auth_',))
+### enlace.proxy.platform_cookie_filter(`*`, names=('enlace_session', 'enlace_csrf', 'enlace_oauth_state', 'enlace_signup'), prefixes=('shared_auth_',))
 
 Return a filter that keeps every cookie except the platform’s own.
 
@@ -230,7 +230,7 @@ reads only the one key that renames a platform cookie.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### enlace.proxy.platform_proxy_filters(platform=None, , forward_credentials=False)
+### enlace.proxy.platform_proxy_filters(platform=None, `*`, forward_credentials=False)
 
 [`make_proxy_app()`](#enlace.proxy.make_proxy_app) keyword arguments that keep platform credentials home.
 

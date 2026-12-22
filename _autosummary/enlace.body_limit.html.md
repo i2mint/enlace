@@ -71,7 +71,7 @@ the `413`.
 | [`BodyLimitMiddleware`](#enlace.body_limit.BodyLimitMiddleware)(app, \*, default[, limits])   | Pure-ASGI middleware refusing request bodies over a per-path cap with `413`.   |
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 
-### *class* enlace.body_limit.BodyLimitMiddleware(app, , default, limits=None)
+### *class* enlace.body_limit.BodyLimitMiddleware(app, `*`, default, limits=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -129,7 +129,7 @@ Install [`BodyLimitMiddleware`](#enlace.body_limit.BodyLimitMiddleware) on *pare
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.body_limit.body_limits_for_apps(apps, , default)
+### enlace.body_limit.body_limits_for_apps(apps, `*`, default)
 
 Mount -> cap for every app: its `[http] max_body_bytes`, else *default*.
 
@@ -141,7 +141,7 @@ applies under `/{name}` only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### enlace.body_limit.too_large_detail(, size, limit)
+### enlace.body_limit.too_large_detail(`*`, size, limit)
 
 The `413` body: a sentence for people and the numbers for a client.
 

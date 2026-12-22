@@ -89,7 +89,7 @@ and compacts each finished day’s writer records into one.
 
 Where the platform’s analytics routes live (the opt-out page).
 
-### *class* enlace.analytics.Analytics(config, counter, , collecting=True)
+### *class* enlace.analytics.Analytics(config, counter, `*`, collecting=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -113,7 +113,7 @@ Register the opt-out page. Call before any catch-all `/` mount.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* enlace.analytics.AppAnalyticsConfig(, mode='none')
+### *class* enlace.analytics.AppAnalyticsConfig(`*`, mode='none')
 
 Bases: `BaseModel`
 
@@ -153,7 +153,7 @@ maintenance, it does not wait. `False` where `fcntl` is unavailable.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-#### sweep_temp_files(, older_than=3600)
+#### sweep_temp_files(`*`, older_than=3600)
 
 Delete temp files a killed write left behind; return how many.
 
@@ -169,7 +169,7 @@ The CNIL’s ceiling for keeping audience-measurement data is 25 months;
 
 The writer id of a finished day’s compacted record.
 
-### *class* enlace.analytics.PageAttribution(apps, , landing_app=None, exclude_prefixes=())
+### *class* enlace.analytics.PageAttribution(apps, `*`, landing_app=None, exclude_prefixes=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -196,7 +196,7 @@ thread — flushes every `flush_interval_seconds` and runs [`maintain()`](#enlac
 once per day. Without that task (`background=False`: a bare ASGI host, a
 test client outside `with`), [`record_view()`](#enlace.analytics.PageViewCounter.record_view) flushes inline instead.
 
-#### compact(, before)
+#### compact(`*`, before)
 
 Fold each day’s writer records (days before `before`) into one.
 
@@ -216,7 +216,7 @@ Write every changed record, and forget days that are over.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### maintain(, today=None)
+#### maintain(`*`, today=None)
 
 Purge expired records; compact finished days; sweep stale temp files.
 
@@ -234,7 +234,7 @@ Flush if the flush interval has elapsed since the last one.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### purge_expired(, today=None)
+#### purge_expired(`*`, today=None)
 
 Delete records older than the retention window; return how many.
 
@@ -250,7 +250,7 @@ Count a request from a crawler or scanner, and nothing else about it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### record_view(app, , path, referrer, language, device)
+#### record_view(app, `*`, path, referrer, language, device)
 
 Count one page view of `app` (a `bot` device counts as a bot hit).
 
@@ -285,7 +285,7 @@ fixed if given, else `{pid}-{random}`.
 * **Type:**
   This process’s writer id
 
-### *class* enlace.analytics.PageViewMiddleware(app, , counter, attribute, settings=None)
+### *class* enlace.analytics.PageViewMiddleware(app, `*`, counter, attribute, settings=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -296,7 +296,7 @@ nothing is added to the page. It also owns the counter’s lifetime: the
 background flush/maintenance task starts with the server’s lifespan and
 the last flush happens at shutdown.
 
-### *class* enlace.analytics.PlatformAnalyticsConfig(, store_path=None, retention_days=395, timezone='UTC', flush_interval_seconds=10.0, max_values_per_dimension=500, honor_opt_out_signals=True, exclude_prefixes=('/_', '/auth/'), opt_out_cookie='enlace_analytics_opt_out')
+### *class* enlace.analytics.PlatformAnalyticsConfig(`*`, store_path=None, retention_days=395, timezone='UTC', flush_interval_seconds=10.0, max_values_per_dimension=500, honor_opt_out_signals=True, exclude_prefixes=('/_', '/auth/'), opt_out_cookie='enlace_analytics_opt_out')
 
 Bases: `BaseModel`
 
@@ -310,7 +310,7 @@ boot does.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### enlace.analytics.analytics_report(app='', , days=30, config=None, store=None)
+### enlace.analytics.analytics_report(app='', `*`, days=30, config=None, store=None)
 
 Per-app report for the last `days` days: daily series + totals.
 
@@ -328,7 +328,7 @@ Names of the apps that have any analytics records.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### enlace.analytics.daily_counts(store, app, , days=30, today=None, timezone='UTC', index=None)
+### enlace.analytics.daily_counts(store, app, `*`, days=30, today=None, timezone='UTC', index=None)
 
 One merged record per day for the last `days` days, oldest first.
 
@@ -354,14 +354,14 @@ The default store a platform config points at.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### enlace.analytics.device_class(user_agent, , client_hint_mobile='')
+### enlace.analytics.device_class(user_agent, `*`, client_hint_mobile='')
 
 `bot`, `tablet`, `mobile` or `desktop`, from the User-Agent alone.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.analytics.has_opted_out(headers, , cookie_name)
+### enlace.analytics.has_opted_out(headers, `*`, cookie_name)
 
 `DNT: 1`, `Sec-GPC: 1`, or the platform’s opt-out cookie.
 
@@ -396,7 +396,7 @@ An SPA answers `/app/wp-admin/setup.php` or `/app/.env` with its
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.analytics.make_analytics(config, , store=None)
+### enlace.analytics.make_analytics(config, `*`, store=None)
 
 The platform’s analytics, or `None` when there is nothing to do.
 
@@ -429,7 +429,7 @@ Primary subtag of the first `Accept-Language` entry (`fr-FR` → `fr`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.analytics.referrer_domain(referer, , host)
+### enlace.analytics.referrer_domain(referer, `*`, host)
 
 The referring host name only.
 

@@ -58,7 +58,7 @@ Whether the app declares a runnable build (a `build` command).
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.build.run_build(app, , extra_env=None, dry_run=False, check=True)
+### enlace.build.run_build(app, `*`, extra_env=None, dry_run=False, check=True)
 
 Run an app’s `install` (if any) then `build` commands.
 

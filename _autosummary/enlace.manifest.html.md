@@ -55,7 +55,7 @@ See [https://github.com/i2mint/enlace/issues/18](https://github.com/i2mint/enlac
 
 The identity headers [`DeployHeadersMiddleware`](#enlace.manifest.DeployHeadersMiddleware) writes.
 
-### *class* enlace.manifest.DeployHeadersMiddleware(app, , manifests_by_prefix, platform_manifest=None)
+### *class* enlace.manifest.DeployHeadersMiddleware(app, `*`, manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
 
@@ -90,7 +90,7 @@ appear, since which externals matter varies by app.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.manifest.DeployMetaTagMiddleware(app, , manifests_by_prefix, platform_manifest=None)
+### *class* enlace.manifest.DeployMetaTagMiddleware(app, `*`, manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
 
@@ -107,7 +107,7 @@ untouched (and carry the `X-Deploy-*` headers instead). Because it
 rewrites the body it must run **inside** any compression middleware
 (e.g. GZip), so it sees and edits uncompressed bytes.
 
-### *class* enlace.manifest.ExternalRef(, sha=None, version=None)
+### *class* enlace.manifest.ExternalRef(`*`, sha=None, version=None)
 
 Bases: `BaseModel`
 
@@ -132,7 +132,7 @@ wheel and a restart, no redeploy) it names the old version. This key never
 does. `None` when enlace’s distribution metadata is unavailable.
 See [https://github.com/i2mint/enlace/issues/78](https://github.com/i2mint/enlace/issues/78).
 
-### *class* enlace.manifest.SourceRef(, sha=None, ref=None, dirty=None, local_path=None, committed_at=None)
+### *class* enlace.manifest.SourceRef(`*`, sha=None, ref=None, dirty=None, local_path=None, committed_at=None)
 
 Bases: `BaseModel`
 
@@ -158,7 +158,7 @@ Decode with `urllib.parse.unquote`.
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### enlace.manifest.load_manifest(app_name, manifest_dir, , enlace_version=None)
+### enlace.manifest.load_manifest(app_name, manifest_dir, `*`, enlace_version=None)
 
 Load the deploy manifest for one app, or return a minimal stub.
 
@@ -175,7 +175,7 @@ carries `extra[MANIFEST_ERROR_KEY]` saying why.
 * **Return type:**
   [`DeployManifest`](#enlace.manifest.DeployManifest)
 
-### enlace.manifest.load_platform_manifest(manifest_dir, , enlace_version=None)
+### enlace.manifest.load_platform_manifest(manifest_dir, `*`, enlace_version=None)
 
 Load the platform-level deploy manifest (or a minimal stub).
 

@@ -46,7 +46,7 @@ has no PNG form — so no home-screen icon. Give such an app a PNG in
 | [`AppIconLinksMiddleware`](#enlace.app_icons.AppIconLinksMiddleware)(app, \*, config, ...)   | Pure-ASGI middleware giving every app's HTML the same icon wiring.   |
 |-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
 
-### *class* enlace.app_icons.AppIconLinksMiddleware(app, , config, is_protected)
+### *class* enlace.app_icons.AppIconLinksMiddleware(app, `*`, config, is_protected)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -73,7 +73,7 @@ A frontend directory, or a page shipped by a package (`page_from_package`).
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.app_icons.head_links(app, , icon, display_name, protected, page_head, replace)
+### enlace.app_icons.head_links(app, `*`, icon, display_name, protected, page_head, replace)
 
 Return `(snippet, head)`: tags to add, and the head minus replaced ones.
 
@@ -149,11 +149,11 @@ renders a transparent apple-touch-icon’s clear pixels as black.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]
 
-### enlace.app_icons.resolve_app_icon(app, config, overlay, , token_only=False)
+### enlace.app_icons.resolve_app_icon(app, config, overlay, `*`, token_only=False)
 
 Resolve an app’s icon to an [`IconResult`](enlace.appmeta.html.md#enlace.appmeta.IconResult).
 
-### enlace.app_icons.web_manifest(app, , display_name, description, token, has_png, display)
+### enlace.app_icons.web_manifest(app, `*`, display_name, description, token, has_png, display)
 
 The web-app manifest for one app (what Android’s “Add to Home screen” reads).
 

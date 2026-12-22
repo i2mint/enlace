@@ -78,7 +78,7 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](h
 
 Issue severity levels.
 
-### enlace.diagnose.diagnose_app(app_dir, , app_name='')
+### enlace.diagnose.diagnose_app(app_dir, `*`, app_name='')
 
 Diagnose an app directory for enlace compatibility.
 
@@ -111,7 +111,7 @@ Idempotent: registering the same callable twice is a no-op.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### enlace.diagnose.shadowed_module(directory, , search_path=None)
+### enlace.diagnose.shadowed_module(directory, `*`, search_path=None)
 
 Where a module importable under *directory*’s name lives, if not in it.
 
@@ -139,7 +139,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### enlace.diagnose.shadowing_warning(directory, app_names, , origin)
+### enlace.diagnose.shadowing_warning(directory, app_names, `*`, origin)
 
 The one-line warning for a source dir whose name is an importable module.
 

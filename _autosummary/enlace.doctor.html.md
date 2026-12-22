@@ -68,7 +68,7 @@ Pretty-print as a human-readable report.
 
 True iff no check failed. Warnings don’t flip the result.
 
-### enlace.doctor.run_doctor(config, , base_url=None, timeout=5.0, app_filter=None, include_env_checks=True, extra_static_checks=(), extra_http_checks=())
+### enlace.doctor.run_doctor(config, `*`, base_url=None, timeout=5.0, app_filter=None, include_env_checks=True, extra_static_checks=(), extra_http_checks=())
 
 Run all checks and return a `Report`.
 

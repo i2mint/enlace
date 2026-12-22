@@ -39,7 +39,7 @@ Raised when platform configuration is unusable at startup.
 Distinct from `ValueError` / `RuntimeError` so callers and tests can
 target this specific class.
 
-### enlace.compose.build_backend(config, , plugins=(), analytics_store=None)
+### enlace.compose.build_backend(config, `*`, plugins=(), analytics_store=None)
 
 Compose all app backends into a single ASGI application.
 

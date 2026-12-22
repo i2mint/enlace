@@ -105,7 +105,7 @@ name` is the app dir in both cases.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### enlace.appmeta.effective_icon_spec(config, , overlay_icon=None, default_icon='')
+### enlace.appmeta.effective_icon_spec(config, `*`, overlay_icon=None, default_icon='')
 
 The icon spec to render, applying Tier A (overlay) over C/D, then default.
 
@@ -133,7 +133,7 @@ Returns only the fields that changed, suitable for `model_copy(update=...)`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### enlace.appmeta.resolve_icon(spec, , app_name, display_name, app_dir, token_only=False)
+### enlace.appmeta.resolve_icon(spec, `*`, app_name, display_name, app_dir, token_only=False)
 
 Turn an icon spec into servable bytes (or a redirect) plus a cache token.
 
@@ -150,7 +150,7 @@ uses the full form to get the bytes to serve.
 * **Return type:**
   [`IconResult`](#enlace.appmeta.IconResult)
 
-### enlace.appmeta.resolve_keywords(, app_keywords, platform_keywords, overlay_keywords)
+### enlace.appmeta.resolve_keywords(`*`, app_keywords, platform_keywords, overlay_keywords)
 
 Union app / platform / overlay keywords; return (merged, sources).
 

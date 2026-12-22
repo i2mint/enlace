@@ -609,6 +609,15 @@
             <span class="s2">"as written for the auth plugin (see enlace_auth.features)."</span>
         <span class="p">),</span>
     <span class="p">)</span>
+    <span class="c1"># Opaque to enlace too, for the same reason.</span>
+    <span class="n">link_previews</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"app.toml link_previews: the file, inside the app's frontend folder, "</span>
+            <span class="s2">"that names the gated pages whose title, line and picture the sign-in "</span>
+            <span class="s2">"page may show (see enlace_auth.auth.link_previews)."</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
     <span class="n">user_store</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">description</span><span class="o">=</span><span class="p">(</span>
@@ -1223,7 +1232,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=782ce5ff"></script>
+</div><script src="../../_static/documentation_options.js?v=589d7f14"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

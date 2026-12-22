@@ -391,7 +391,7 @@ Install [`RateLimitMiddleware`](#enlace.ratelimit.RateLimitMiddleware) on *paren
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.ratelimit.bucket_key(address, , ipv6_prefix=64)
+### enlace.ratelimit.bucket_key(address, `*`, ipv6_prefix=64)
 
 IPv4 as is; IPv6 grouped by its /`ipv6_prefix`.
 
@@ -403,7 +403,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.ratelimit.client_address(peer, forwarded_for, , trusted, trust_unix_socket=False)
+### enlace.ratelimit.client_address(peer, forwarded_for, `*`, trusted, trust_unix_socket=False)
 
 The client address: `X-Forwarded-For` only via a trusted peer, right to left.
 

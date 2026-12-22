@@ -46,7 +46,7 @@ long, but `private` (the app may be gated).
 * **Type:**
   `Cache-Control` of a data answer
 
-### *class* enlace.data_mounts.DataFiles(directory, , cache_control='private, max-age=86400')
+### *class* enlace.data_mounts.DataFiles(directory, `*`, cache_control='private, max-age=86400')
 
 Bases: `StaticFiles`
 
@@ -66,7 +66,7 @@ Where *app*’s data mounts hang: its page route (`route_prefix` if static).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.data_mounts.expand_directory(raw, , base=None, environ=None)
+### enlace.data_mounts.expand_directory(raw, `*`, base=None, environ=None)
 
 Expand `${VAR}`, `${VAR:-default}` and `~`; make relative paths absolute.
 
@@ -83,7 +83,7 @@ rather than silently somewhere else.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### enlace.data_mounts.resolve_data_mounts(app, , environ=None)
+### enlace.data_mounts.resolve_data_mounts(app, `*`, environ=None)
 
 `{sub-path: directory}` of *app*’s data mounts, expanded.
 

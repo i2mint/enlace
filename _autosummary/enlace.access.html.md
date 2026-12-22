@@ -50,7 +50,7 @@ The root app’s `state` attribute an auth plugin sets to its shared-pass
 checker: `(app_id, cookies) -> bool`, whether these request cookies open
 that `protected:shared` app (the same check its gate makes).
 
-### enlace.access.can_open_app(access, user_id, user_email, , allowed_users=(), granted=(), shared_pass=False)
+### enlace.access.can_open_app(access, user_id, user_email, `*`, allowed_users=(), granted=(), shared_pass=False)
 
 Whether the caller can open an app of this access level, not only see it.
 
@@ -73,7 +73,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.access.can_see_app(access, user_id, user_email, , allowed_users=(), granted=())
+### enlace.access.can_see_app(access, user_id, user_email, `*`, allowed_users=(), granted=())
 
 Whether the `/_apps` launcher shows an app of this access level.
 
@@ -119,7 +119,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### enlace.access.is_user_allowed(user_id, user_email, , allowed_users=(), granted=())
+### enlace.access.is_user_allowed(user_id, user_email, `*`, allowed_users=(), granted=())
 
 Whether an authenticated user passes a `protected:user` app’s allowlist.
 

@@ -51,7 +51,7 @@ mounts it, serves it, and optionally gates it behind auth – with zero boilerpl
 | [`EnlaceConfigError`](#enlace.EnlaceConfigError)   | Raised when platform configuration is unusable at startup.   |
 |----------------------------------------------------------------------|--------------------------------------------------------------|
 
-### *class* enlace.AppAnalyticsConfig(, mode='none')
+### *class* enlace.AppAnalyticsConfig(`*`, mode='none')
 
 Bases: `BaseModel`
 
@@ -68,7 +68,7 @@ Whether this app’s page views are counted.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, features=None, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, launch_url=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, features=None, link_previews=None, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, launch_url=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -111,7 +111,7 @@ item 2). Off by default because a page that relies on same-origin cookies or
 `localStorage` stops working under it; turn it on for an app whose pages
 are not trusted with the visitor’s session.
 
-### *class* enlace.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
+### *class* enlace.AppImportError(`*`, exception_type, message, entry_module_path=None, stage='discover')
 
 Bases: `BaseModel`
 
@@ -135,7 +135,7 @@ It is never serialized.
 
 The original exception, when this record was built from one.
 
-#### *classmethod* from_exception(exc, entry_module_path=None, , stage='discover')
+#### *classmethod* from_exception(exc, entry_module_path=None, `*`, stage='discover')
 
 Build a record from the exception the import (or load) raised.
 
@@ -146,7 +146,7 @@ Build a record from the exception the import (or load) raised.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-#### model_post_init(context,)
+#### model_post_init(context, `/`)
 
 This function is meant to behave like a BaseModel method to initialize private attributes.
 
@@ -197,7 +197,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Outcome of building one app.
 
-### *class* enlace.ConventionDiscoverer(conventions=None, , on_import_error='raise')
+### *class* enlace.ConventionDiscoverer(conventions=None, `*`, on_import_error='raise')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -238,7 +238,7 @@ this treats app_dir itself as the app directory.
 * **Returns:**
   AppConfig if the directory is a valid app, None otherwise.
 
-### *class* enlace.ConventionsConfig(, entry_points=['server.py', 'app.py', 'main.py'], app_attr='app', frontend_dir='frontend')
+### *class* enlace.ConventionsConfig(`*`, entry_points=['server.py', 'app.py', 'main.py'], app_attr='app', frontend_dir='frontend')
 
 Bases: `BaseModel`
 
@@ -248,7 +248,7 @@ Meta-conventions controlling how apps are discovered.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.DeployHeadersMiddleware(app, , manifests_by_prefix, platform_manifest=None)
+### *class* enlace.DeployHeadersMiddleware(app, `*`, manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
 
@@ -283,7 +283,7 @@ appear, since which externals matter varies by app.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.DeployMetaTagMiddleware(app, , manifests_by_prefix, platform_manifest=None)
+### *class* enlace.DeployMetaTagMiddleware(app, `*`, manifests_by_prefix, platform_manifest=None)
 
 Bases: `_PrefixManifestMiddleware`
 
@@ -326,7 +326,7 @@ Raised when platform configuration is unusable at startup.
 Distinct from `ValueError` / `RuntimeError` so callers and tests can
 target this specific class.
 
-### *class* enlace.ExternalRef(, sha=None, version=None)
+### *class* enlace.ExternalRef(`*`, sha=None, version=None)
 
 Bases: `BaseModel`
 
@@ -369,7 +369,7 @@ maintenance, it does not wait. `False` where `fcntl` is unavailable.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-#### sweep_temp_files(, older_than=3600)
+#### sweep_temp_files(`*`, older_than=3600)
 
 Delete temp files a killed write left behind; return how many.
 
@@ -395,7 +395,7 @@ A bare string is the package name, every other field at its default.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.PlatformAnalyticsConfig(, store_path=None, retention_days=395, timezone='UTC', flush_interval_seconds=10.0, max_values_per_dimension=500, honor_opt_out_signals=True, exclude_prefixes=('/_', '/auth/'), opt_out_cookie='enlace_analytics_opt_out')
+### *class* enlace.PlatformAnalyticsConfig(`*`, store_path=None, retention_days=395, timezone='UTC', flush_interval_seconds=10.0, max_values_per_dimension=500, honor_opt_out_signals=True, exclude_prefixes=('/_', '/auth/'), opt_out_cookie='enlace_analytics_opt_out')
 
 Bases: `BaseModel`
 
@@ -463,7 +463,7 @@ tables for other tools.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-#### model_post_init(context,)
+#### model_post_init(context, `/`)
 
 This function is meant to behave like a BaseModel method to initialize private attributes.
 
@@ -479,7 +479,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Unclaimed top-level tables in the loaded platform.toml, as messages.
 
-### *class* enlace.SourceRef(, sha=None, ref=None, dirty=None, local_path=None, committed_at=None)
+### *class* enlace.SourceRef(`*`, sha=None, ref=None, dirty=None, local_path=None, committed_at=None)
 
 Bases: `BaseModel`
 
@@ -489,7 +489,7 @@ Git identity for a single source tree (app or platform).
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### enlace.analytics_report(app='', , days=30, config=None, store=None)
+### enlace.analytics_report(app='', `*`, days=30, config=None, store=None)
 
 Per-app report for the last `days` days: daily series + totals.
 
@@ -500,7 +500,7 @@ is used; no app is imported).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### enlace.build_backend(config, , plugins=(), analytics_store=None)
+### enlace.build_backend(config, `*`, plugins=(), analytics_store=None)
 
 Compose all app backends into a single ASGI application.
 
@@ -555,7 +555,7 @@ Each resolved object must be a callable
 * **Return type:**
   `FastAPI`
 
-### enlace.daily_counts(store, app, , days=30, today=None, timezone='UTC', index=None)
+### enlace.daily_counts(store, app, `*`, days=30, today=None, timezone='UTC', index=None)
 
 One merged record per day for the last `days` days, oldest first.
 
@@ -567,7 +567,7 @@ Pass `index` (from one scan) when reading several apps.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### enlace.diagnose_app(app_dir, , app_name='')
+### enlace.diagnose_app(app_dir, `*`, app_name='')
 
 Diagnose an app directory for enlace compatibility.
 
@@ -584,7 +584,7 @@ under the enlace platform. Plugin diagnosers registered via the
 * **Returns:**
   DiagnosticReport with all findings.
 
-### enlace.discover_apps(config=None, , on_import_error='raise')
+### enlace.discover_apps(config=None, `*`, on_import_error='raise')
 
 High-level discovery: load config, discover apps, check conflicts.
 
@@ -610,7 +610,7 @@ Iterates over all configured source directories:
 * **Raises:**
   [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – If name or route conflicts are detected.
 
-### enlace.load_manifest(app_name, manifest_dir, , enlace_version=None)
+### enlace.load_manifest(app_name, manifest_dir, `*`, enlace_version=None)
 
 Load the deploy manifest for one app, or return a minimal stub.
 
@@ -627,14 +627,14 @@ carries `extra[MANIFEST_ERROR_KEY]` saying why.
 * **Return type:**
   [`DeployManifest`](enlace.manifest.html.md#enlace.manifest.DeployManifest)
 
-### enlace.load_platform_manifest(manifest_dir, , enlace_version=None)
+### enlace.load_platform_manifest(manifest_dir, `*`, enlace_version=None)
 
 Load the platform-level deploy manifest (or a minimal stub).
 
 * **Return type:**
   [`DeployManifest`](enlace.manifest.html.md#enlace.manifest.DeployManifest)
 
-### enlace.page_shell(, api, base='', title='', global_name='APP', scripts=('app.js',), stylesheets=('style.css',), assets_route='ui')
+### enlace.page_shell(`*`, api, base='', title='', global_name='APP', scripts=('app.js',), stylesheets=('style.css',), assets_route='ui')
 
 The generic shell: `window.<global_name> = {api, base, title}`, then assets.
 
@@ -652,7 +652,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.run_build(app, , extra_env=None, dry_run=False, check=True)
+### enlace.run_build(app, `*`, extra_env=None, dry_run=False, check=True)
 
 Run an app’s `install` (if any) then `build` commands.
 
@@ -668,7 +668,7 @@ Run an app’s `install` (if any) then `build` commands.
 * **Returns:**
   A [`BuildResult`](#enlace.BuildResult) describing what was (or would be) run.
 
-### enlace.serve(, mode='dev', apps_dir='', apps_dirs='', app_dirs='', port=0, host='', config='platform.toml')
+### enlace.serve(`*`, mode='dev', apps_dir='', apps_dirs='', app_dirs='', port=0, host='', config='platform.toml')
 
 Start the enlace backend server.
 

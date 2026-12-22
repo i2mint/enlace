@@ -99,7 +99,7 @@ Header-name prefixes an app may not declare (lower-case). `access-control-*` is
 the platform’s CORS answer: this middleware wraps CORS, so a declared value would
 replace it, e.g. pairing a chosen origin with `Allow-Credentials` on the app’s API.
 
-### *class* enlace.response_headers.ResponseHeadersMiddleware(app, , rules, mounts=())
+### *class* enlace.response_headers.ResponseHeadersMiddleware(app, `*`, rules, mounts=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -207,7 +207,7 @@ Check an app.toml `[response_headers]` table; keys come back normalised.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### enlace.response_headers.validate_subpath_switch(value, , key)
+### enlace.response_headers.validate_subpath_switch(value, `*`, key)
 
 Check an app.toml switch that is a bool or a list of sub-paths (normalised).
 

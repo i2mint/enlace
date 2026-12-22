@@ -45,7 +45,7 @@ owned by another tool, and `enlace doctor` reports the same list.
 | [`ConventionsConfig`](#enlace.base.ConventionsConfig)(\*[, entry_points, ...])         | Meta-conventions controlling how apps are discovered.                  |
 | [`PlatformConfig`](#enlace.base.PlatformConfig)(\*[, apps_dir, apps_dirs, ...])     | Resolved configuration for the entire platform.                        |
 
-### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, features=None, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, launch_url=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
+### *class* enlace.base.AppConfig(\*, name, route_prefix, entry_module_path=None, app_type, app_attr='app', frontend_dir=None, source_dir=None, build=None, access='local', shared_password_env=None, allowed_users=<factory>, features=None, link_previews=None, user_store=False, display_name='', provenance=<factory>, analytics=<factory>, rate_limit=<factory>, response_headers=<factory>, http=<factory>, data_mounts=<factory>, data=<factory>, cross_origin_isolated=False, csrf=False, page_from_package=None, import_error=None, fail_hard=False, description='', keywords=<factory>, icon='', launchable=None, launch_url=None, listed=True, updated_at=None, mode='asgi', command=None, port=None, socket=None, env=<factory>, health_check_path='/health', ready_timeout=30.0, restart_policy='on-failure', max_retries=5, restart_delay_ms=100, forward_platform_credentials=False, sandbox_html=False, upstream_url=None, public_dir=None, \*\*extra_data)
 
 Bases: `BaseModel`
 
@@ -88,7 +88,7 @@ item 2). Off by default because a page that relies on same-origin cookies or
 `localStorage` stops working under it; turn it on for an app whose pages
 are not trusted with the visitor’s session.
 
-### *class* enlace.base.AppHttpConfig(, max_body_bytes=None, proxy_max_connections=None, proxy_pool_timeout=None)
+### *class* enlace.base.AppHttpConfig(`*`, max_body_bytes=None, proxy_max_connections=None, proxy_pool_timeout=None)
 
 Bases: `BaseModel`
 
@@ -118,7 +118,7 @@ The keyword arguments for `make_proxy_app` this table sets.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* enlace.base.AppImportError(, exception_type, message, entry_module_path=None, stage='discover')
+### *class* enlace.base.AppImportError(`*`, exception_type, message, entry_module_path=None, stage='discover')
 
 Bases: `BaseModel`
 
@@ -142,7 +142,7 @@ It is never serialized.
 
 The original exception, when this record was built from one.
 
-#### *classmethod* from_exception(exc, entry_module_path=None, , stage='discover')
+#### *classmethod* from_exception(exc, entry_module_path=None, `*`, stage='discover')
 
 Build a record from the exception the import (or load) raised.
 
@@ -153,7 +153,7 @@ Build a record from the exception the import (or load) raised.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-#### model_post_init(context,)
+#### model_post_init(context, `/`)
 
 This function is meant to behave like a BaseModel method to initialize private attributes.
 
@@ -218,7 +218,7 @@ broken app, and under a pre-forking server an uncaught one ends the worker
 and with it every other app. `KeyboardInterrupt` is not caught: Ctrl-C
 must still stop a dev server mid-boot.
 
-### *class* enlace.base.ConventionsConfig(, entry_points=['server.py', 'app.py', 'main.py'], app_attr='app', frontend_dir='frontend')
+### *class* enlace.base.ConventionsConfig(`*`, entry_points=['server.py', 'app.py', 'main.py'], app_attr='app', frontend_dir='frontend')
 
 Bases: `BaseModel`
 
@@ -282,7 +282,7 @@ tables for other tools.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-#### model_post_init(context,)
+#### model_post_init(context, `/`)
 
 This function is meant to behave like a BaseModel method to initialize private attributes.
 
@@ -298,7 +298,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Unclaimed top-level tables in the loaded platform.toml, as messages.
 
-### enlace.base.unknown_toml_tables(data, , foreign_tables=())
+### enlace.base.unknown_toml_tables(data, `*`, foreign_tables=())
 
 Top-level keys of a parsed platform.toml that nobody claims, as messages.
 

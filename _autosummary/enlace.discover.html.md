@@ -31,7 +31,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Protocol for app discovery strategies.
 
-### *class* enlace.discover.ConventionDiscoverer(conventions=None, , on_import_error='raise')
+### *class* enlace.discover.ConventionDiscoverer(conventions=None, `*`, on_import_error='raise')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -72,7 +72,7 @@ this treats app_dir itself as the app directory.
 * **Returns:**
   AppConfig if the directory is a valid app, None otherwise.
 
-### enlace.discover.discover_apps(config=None, , on_import_error='raise')
+### enlace.discover.discover_apps(config=None, `*`, on_import_error='raise')
 
 High-level discovery: load config, discover apps, check conflicts.
 

@@ -73,7 +73,7 @@ always revalidated, so a revoked grant shows at once.
 
 The most entries one listing names; more are cut and flagged `truncated`.
 
-### *class* enlace.data_serve.ServedFiles(directory, , listing=False, cache_control='private, max-age=86400')
+### *class* enlace.data_serve.ServedFiles(directory, `*`, listing=False, cache_control='private, max-age=86400')
 
 Bases: [`DataFiles`](enlace.data_mounts.html.md#enlace.data_mounts.DataFiles)
 
@@ -86,7 +86,7 @@ Returns an HTTP response, given the incoming path, method and request headers.
 * **Return type:**
   `Response`
 
-### enlace.data_serve.data_root(app, , environ=None)
+### enlace.data_serve.data_root(app, `*`, environ=None)
 
 The directory of *app*’s data root (`[data] root`, else the app’s name).
 
@@ -100,7 +100,7 @@ Where the served folders hang: the app’s API route.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.data_serve.served_folders(app, , environ=None)
+### enlace.data_serve.served_folders(app, `*`, environ=None)
 
 `{sub-path: directory}` of what *app* serves from its data root.
 

@@ -110,7 +110,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A resolved package page: the shell’s HTML and the directory of its assets.
 
-#### assets_app(, fallback=None)
+#### assets_app(`*`, fallback=None)
 
 The ASGI app serving the assets directory; misses go to `fallback`.
 
@@ -143,7 +143,7 @@ A bare string is the package name, every other field at its default.
 
 Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
-### *class* enlace.package_page.ShellApp(shell, , cache_control='no-cache')
+### *class* enlace.package_page.ShellApp(shell, `*`, cache_control='no-cache')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -161,7 +161,7 @@ what a shell function is called with.
 
 alias of `Callable`[[…], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### enlace.package_page.page_shell(, api, base='', title='', global_name='APP', scripts=('app.js',), stylesheets=('style.css',), assets_route='ui')
+### enlace.package_page.page_shell(`*`, api, base='', title='', global_name='APP', scripts=('app.js',), stylesheets=('style.css',), assets_route='ui')
 
 The generic shell: `window.<global_name> = {api, base, title}`, then assets.
 
@@ -179,7 +179,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### enlace.package_page.resolve_package_page(config, , api, base, title)
+### enlace.package_page.resolve_package_page(config, `*`, api, base, title)
 
 Import the package, find its assets directory and build the shell.
 
